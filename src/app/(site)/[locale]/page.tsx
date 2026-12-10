@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getTranslations } from "next-intl/server";
 import { SiteLanding } from "@/components/site-landing";
-import { buildLanguageAlternates, isLocale } from "@/i18n/config";
+import { isLocale } from "@/i18n/config";
+import { buildLandingMetadata } from "@/lib/site-metadata";
 
 export async function generateMetadata({
   params,
@@ -11,16 +11,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) return {};
-
-  const t = await getTranslations({ locale, namespace: "metadata" });
-  return {
-    title: { absolute: t("title") },
-    description: t("description"),
-    alternates: {
-      canonical: `/${locale}`,
-      languages: buildLanguageAlternates(),
-    },
-  };
+  return buildLandingMetadata(locale, true);
 }
 
 export default async function LocalizedSiteHomePage({
@@ -31,5 +22,5 @@ export default async function LocalizedSiteHomePage({
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
 
-  return <SiteLanding />;
+  return <SiteLanding localizedRoute />;
 }
