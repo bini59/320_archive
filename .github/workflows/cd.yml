@@ -6,6 +6,20 @@ on:
     paths-ignore:
       - '**/*.md'
       - 'docs/**'
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'SemVer bump type (ignored when version is provided)'
+        type: choice
+        default: patch
+        options:
+          - patch
+          - minor
+          - major
+      version:
+        description: 'Explicit SemVer version (e.g. v1.2.3 or 1.2.3). Overrides bump.'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -18,14 +32,27 @@ jobs:
       group: archive-320-production-publish
       cancel-in-progress: false
     permissions:
-      contents: read
+      contents: write
       packages: write
     outputs:
       image: ${{ steps.image.outputs.value }}
+      version: ${{ steps.version.outputs.tag }}
     steps:
+      - name: Verify release branch
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Production releases must be dispatched from the main branch (got ${GITHUB_REF})."
+          exit 1
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0
+      - id: version
+        name: Resolve release version
+        env:
+          RELEASE_BUMP: ${{ inputs.bump || 'patch' }}
+          RELEASE_VERSION: ${{ inputs.version || '' }}
+        run: node scripts/resolve-release-version.mjs
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
@@ -34,12 +61,30 @@ jobs:
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - id: image
         # sha-<commit>-<unix time>: Flux (bini59/homelab apps/archive) rolls out the newest one
-        run: echo "value=ghcr.io/${GITHUB_REPOSITORY,,}:sha-${{ github.sha }}-$(date +%s)" >> "$GITHUB_OUTPUT"
+        run: |
+          repo="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "repo=${repo}" >> "$GITHUB_OUTPUT"
+          echo "value=${repo}:sha-${GITHUB_SHA}-$(date +%s)" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           push: true
           tags: |
             ${{ steps.image.outputs.value }}
-            ghcr.io/${{ github.repository }}:latest
-
+            ${{ steps.image.outputs.repo }}:${{ steps.version.outputs.tag }}
+            ${{ steps.image.outputs.repo }}:latest
+      - name: Create Git tag and GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          IMAGE_TAG: ${{ steps.image.outputs.value }}
+          IMAGE_REPO: ${{ steps.image.outputs.repo }}
+        run: |
+          notes="$(printf 'Container images:\n- `%s:%s`\n- `%s`\n- `%s:latest`\n' \
+            "$IMAGE_REPO" "$RELEASE_TAG" "$IMAGE_TAG" "$IMAGE_REPO")"
+          gh release create "$RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "$RELEASE_TAG" \
+            --generate-notes \
+            --notes "$notes"
