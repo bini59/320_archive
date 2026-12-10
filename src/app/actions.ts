@@ -147,16 +147,6 @@ export async function createFolderAction(formData: FormData): Promise<void> {
   redirect(returnTo === "/app" || returnTo === "/" ? `/app?folderId=${encodeURIComponent(result.folder.id)}` : "/library");
 }
 
-export async function createFolderFormAction(
-  _previousState: FolderFormState,
-  formData: FormData,
-): Promise<FolderFormState> {
-  const result = await createFolderResult(formData);
-  if (result.error || !result.folder) return result;
-  const returnTo = formData.get("returnTo");
-  redirect(returnTo === "/" ? `/?folderId=${encodeURIComponent(result.folder.id)}` : "/library");
-}
-
 export async function createFolderModalAction(formData: FormData): Promise<FolderFormState> {
   return createFolderResult(formData);
 }

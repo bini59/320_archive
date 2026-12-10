@@ -1,10 +1,31 @@
-import type { BillingInterval, PlanId, PlanLimits, SubscriptionStatus, UserEntitlement, UserUsage } from "./plans";
+import {
+  PLAN_LIMITS,
+  type BillingInterval,
+  type PlanId,
+  type PlanLimits,
+  type SubscriptionStatus,
+  type UserEntitlement,
+  type UserUsage,
+} from "./plans";
 
 export const BILLING_PRICING = Object.freeze({
   proMonthlyUsd: 6,
   proYearlyUsd: 58,
   yearlyDiscountPercent: Math.round((1 - 58 / (6 * 12)) * 100),
 });
+
+export function getLandingBillingParams() {
+  return {
+    monthlyPrice: BILLING_PRICING.proMonthlyUsd,
+    yearlyPrice: BILLING_PRICING.proYearlyUsd,
+    monthlyEquivalent: (BILLING_PRICING.proYearlyUsd / 12).toFixed(2),
+    discountPercent: BILLING_PRICING.yearlyDiscountPercent,
+    freeMaxArchives: PLAN_LIMITS.free.maxArchives ?? 0,
+    freeMaxStorage: formatStorageBytes(PLAN_LIMITS.free.maxStorageBytes),
+    freeMaxFolders: PLAN_LIMITS.free.maxFolders ?? 0,
+    proMaxStorage: formatStorageBytes(PLAN_LIMITS.pro.maxStorageBytes),
+  };
+}
 
 export const BILLING_SETTINGS_HREF = "/settings#billing";
 export const PORTAL_HREF = "/api/billing/portal";

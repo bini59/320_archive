@@ -1,5 +1,15 @@
 import { getMessagesForLocale } from "@/i18n/request";
 import type { Locale } from "@/i18n/config";
+import { BILLING_PRICING, getLandingBillingParams } from "@/lib/billing/presentation";
+
+function interpolateMessage(
+  template: string,
+  params: Record<string, string | number>,
+): string {
+  return template.replace(/\{(\w+)\}/g, (match, key: string) =>
+    key in params ? String(params[key]) : match,
+  );
+}
 
 export const LANDING_FAQ_KEYS = [
   { questionKey: "faq1Question", answerKey: "faq1Answer" },
@@ -75,9 +85,12 @@ export function buildLandingJsonLd(
   options?: { baseUrl?: string; localizedRoute?: boolean },
 ): LandingJsonLd {
   const messages = getMessagesForLocale(locale);
+  const billingParams = getLandingBillingParams();
   const origin = getSiteOrigin(options?.baseUrl);
   const url = options?.localizedRoute ? `${origin}/${locale}` : `${origin}/`;
   const pricingUrl = `${url}#pricing`;
+  const monthlyPrice = String(BILLING_PRICING.proMonthlyUsd);
+  const yearlyPrice = String(BILLING_PRICING.proYearlyUsd);
 
   return {
     "@context": "https://schema.org",
@@ -112,12 +125,12 @@ export function buildLandingJsonLd(
             "@type": "Offer",
             name: `${messages.site.proPlanName} (${messages.site.billingMonthly})`,
             description: messages.site.proPlanDescription,
-            price: "5",
+            price: monthlyPrice,
             priceCurrency: "USD",
             url: pricingUrl,
             priceSpecification: {
               "@type": "UnitPriceSpecification",
-              price: "5",
+              price: monthlyPrice,
               priceCurrency: "USD",
               unitCode: "MON",
             },
@@ -126,12 +139,12 @@ export function buildLandingJsonLd(
             "@type": "Offer",
             name: `${messages.site.proPlanName} (${messages.site.billingAnnual})`,
             description: messages.site.proPlanDescription,
-            price: "39",
+            price: yearlyPrice,
             priceCurrency: "USD",
             url: pricingUrl,
             priceSpecification: {
               "@type": "UnitPriceSpecification",
-              price: "39",
+              price: yearlyPrice,
               priceCurrency: "USD",
               unitCode: "ANN",
             },
@@ -145,10 +158,10 @@ export function buildLandingJsonLd(
         inLanguage: locale,
         mainEntity: LANDING_FAQ_KEYS.map(({ questionKey, answerKey }) => ({
           "@type": "Question",
-          name: messages.site[questionKey],
+          name: interpolateMessage(messages.site[questionKey], billingParams),
           acceptedAnswer: {
             "@type": "Answer",
-            text: messages.site[answerKey],
+            text: interpolateMessage(messages.site[answerKey], billingParams),
           },
         })),
       },

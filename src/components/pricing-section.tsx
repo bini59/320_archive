@@ -4,20 +4,35 @@ import { useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { ArrowRightIcon, CheckIcon } from "@/app/icons";
+import { BILLING_SETTINGS_HREF, getLandingBillingParams } from "@/lib/billing/presentation";
 
 export function PricingSection({
   appHref = "/app",
+  proHref = BILLING_SETTINGS_HREF,
   defaultBilling = "annual",
 }: {
   appHref?: string;
+  proHref?: string;
   defaultBilling?: "monthly" | "annual";
 }) {
   const t = useTranslations("site");
   const [billing, setBilling] = useState<"monthly" | "annual">(defaultBilling);
   const isAnnual = billing === "annual";
+  const billingParams = getLandingBillingParams();
 
-  const freeFeatures = [t("freeFeature1"), t("freeFeature2"), t("freeFeature3")];
-  const proFeatures = [t("proFeature1"), t("proFeature2"), t("proFeature3")];
+  const freeFeatures = [
+    t("freeFeature1", {
+      maxArchives: billingParams.freeMaxArchives,
+      maxStorage: billingParams.freeMaxStorage,
+    }),
+    t("freeFeature2"),
+    t("freeFeature3", { maxFolders: billingParams.freeMaxFolders }),
+  ];
+  const proFeatures = [
+    t("proFeature1", { maxStorage: billingParams.proMaxStorage }),
+    t("proFeature2"),
+    t("proFeature3"),
+  ];
 
   return (
     <section
@@ -67,7 +82,7 @@ export function PricingSection({
             >
               <span>{t("billingAnnual")}</span>
               <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent">
-                {t("billingSaveBadge")}
+                {t("billingSaveBadge", { percent: billingParams.discountPercent })}
               </span>
             </button>
           </div>
@@ -120,14 +135,22 @@ export function PricingSection({
             </p>
             <div className="mt-6 flex items-baseline gap-1.5">
               <span className="nums text-4xl font-semibold tracking-tight text-fg">
-                {isAnnual ? "$39" : "$5"}
+                {isAnnual ? `$${billingParams.yearlyPrice}` : `$${billingParams.monthlyPrice}`}
               </span>
               <span className="text-sm text-fg-2">
                 {isAnnual ? t("perYear") : t("perMonth")}
               </span>
             </div>
             <p className="mt-2 min-h-5 text-xs text-fg-2">
-              {isAnnual ? t("proBilledAnnuallyNote") : t("proAnnualOptionNote")}
+              {isAnnual
+                ? t("proBilledAnnuallyNote", {
+                    yearlyPrice: billingParams.yearlyPrice,
+                    monthlyEquivalent: billingParams.monthlyEquivalent,
+                  })
+                : t("proAnnualOptionNote", {
+                    yearlyPrice: billingParams.yearlyPrice,
+                    percent: billingParams.discountPercent,
+                  })}
             </p>
             <div className="mt-6 flex-1">
               <p className="text-xs font-medium text-fg-3">{t("proEverythingInFree")}</p>
@@ -146,13 +169,13 @@ export function PricingSection({
               className="mt-8 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-fg px-4 text-sm font-medium text-bg no-underline transition-opacity hover:opacity-88 hover:no-underline"
               data-billing-interval={isAnnual ? "year" : "month"}
               data-plan="pro"
-              href={appHref}
+              href={proHref}
             >
               <span>{t("proCta")}</span>
               <ArrowRightIcon size={15} />
             </Link>
             <p className="mt-3 text-center text-xs text-fg-3">
-              {t("proBillingSoonNote")}
+              {t("proBillingNote")}
             </p>
           </article>
         </div>

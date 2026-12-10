@@ -21,11 +21,12 @@ test.describe("site landing, legal pages, and i18n routing", () => {
 
     // Pricing billing interval toggle
     const pricing = page.locator("#pricing");
-    await expect(pricing.getByText("$39", { exact: true })).toBeVisible();
+    await expect(pricing.getByText("$58", { exact: true })).toBeVisible();
+    await expect(pricing.getByRole("link", { name: "Start with Pro" })).toHaveAttribute("href", "/settings#billing");
     await pricing.getByRole("button", { name: "Monthly" }).click();
-    await expect(pricing.getByText("$5", { exact: true })).toBeVisible();
+    await expect(pricing.getByText("$6", { exact: true })).toBeVisible();
     await pricing.getByRole("button", { name: /Annual/ }).click();
-    await expect(pricing.getByText("$39", { exact: true })).toBeVisible();
+    await expect(pricing.getByText("$58", { exact: true })).toBeVisible();
 
     // FAQ accordion
     const firstFaq = page.locator("#faq details").first();

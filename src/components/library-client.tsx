@@ -51,7 +51,7 @@ export function LibraryClient({
         setError(caught.message);
         setUpgradeRequired(Boolean(caught.details?.upgradeRequired));
       } else {
-        setError("폴더를 만들지 못했습니다. 잠시 후 다시 시도해 주세요.");
+        setError(t("createErrorFallback"));
       }
     }
   }
@@ -87,8 +87,8 @@ export function LibraryClient({
           ) : null}
           {upgradeRequired ? (
             <div className="upgrade-callout" role="status">
-              <span>Pro 플랜으로 업그레이드하면 폴더를 무제한으로 만들 수 있습니다.</span>
-              <a className="btn btn-primary btn-sm" href={BILLING_SETTINGS_HREF}>Pro 업그레이드</a>
+              <span>{t("upgradeCallout")}</span>
+              <a className="btn btn-primary btn-sm" href={BILLING_SETTINGS_HREF}>{t("upgradeToPro")}</a>
             </div>
           ) : null}
         </div>

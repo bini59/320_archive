@@ -50,7 +50,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocKey, Record<Locale, LegalDocument>>
         {
           heading: "4. Plans & Billing",
           paragraphs: [
-            "InAmber offers a Free tier and a paid Pro tier. Paid subscriptions, once enabled, renew automatically according to the selected billing cycle (monthly or annual) unless canceled prior to renewal. Pricing and plan limits may be updated with prior notice.",
+            "InAmber offers a Free tier and a paid Pro tier processed via Polar. Paid subscriptions renew automatically according to the selected billing cycle (monthly or annual) unless canceled prior to renewal through the billing portal in Settings. Pricing and plan limits may be updated with prior notice.",
           ],
         },
         {
@@ -99,7 +99,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocKey, Record<Locale, LegalDocument>>
         {
           heading: "4. 요금제 및 결제",
           paragraphs: [
-            "InAmber는 무료(Free) 플랜과 유료(Pro) 플랜을 제공합니다. 유료 구독은 결제 기능이 활성화된 이후 선택한 주기(월간 또는 연간)에 따라 자동 갱신되며, 갱신 전 언제든 해지할 수 있습니다. 요금 및 제공 한도는 사전 공지 후 변경될 수 있습니다.",
+            "InAmber는 무료(Free) 플랜과 Polar 결제로 제공되는 유료(Pro) 플랜을 제공합니다. 유료 구독은 선택한 주기(월간 또는 연간)에 따라 자동 갱신되며, 설정의 구독 관리 포털에서 갱신 전 언제든 해지할 수 있습니다. 요금 및 제공 한도는 사전 공지 후 변경될 수 있습니다.",
           ],
         },
         {
@@ -148,7 +148,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocKey, Record<Locale, LegalDocument>>
         {
           heading: "4. 料金プランと請求",
           paragraphs: [
-            "InAmber は無料（Free）プランと有料（Pro）プランを提供します。有料サブスクリプションは決済機能の提供開始後、選択した周期（月払いまたは年払い）で自動更新され、更新前であればいつでも解約できます。",
+            "InAmber は無料（Free）プランと、Polar 決済で提供される有料（Pro）プランを提供します。有料サブスクリプションは選択した周期（月払いまたは年払い）で自動更新され、設定のカスタマーポータルから更新前であればいつでも解約できます。料金や上限を変更する場合は事前に通知します。",
           ],
         },
         {
@@ -197,7 +197,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocKey, Record<Locale, LegalDocument>>
         {
           heading: "4. 订阅方案与计费",
           paragraphs: [
-            "InAmber 提供免费（Free）方案与付费（Pro）方案。在线付费功能上线后，付费订阅将按所选周期（按月或按年）自动续费，你可随时在续费前取消。价格与配额调整将提前通知。",
+            "InAmber 提供免费（Free）方案与通过 Polar 处理支付的付费（Pro）方案。付费订阅将按所选周期（按月或按年）自动续费，你可随时在设置的订阅管理门户中于续费前取消。价格与配额调整将提前通知。",
           ],
         },
         {
@@ -394,7 +394,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocKey, Record<Locale, LegalDocument>>
       title: "Refund Policy",
       updatedAt: "2026-12-01",
       intro:
-        "This Refund Policy outlines how cancellations and refunds work for paid InAmber Pro subscriptions once online billing becomes available.",
+        "This Refund Policy outlines how cancellations and refunds work for paid InAmber Pro subscriptions processed via Polar.",
       sections: [
         {
           heading: "1. Free Plan",
@@ -432,7 +432,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocKey, Record<Locale, LegalDocument>>
       title: "환불 정책",
       updatedAt: "2026-12-01",
       intro:
-        "본 환불 정책은 InAmber Pro 유료 구독 기능이 제공된 이후의 결제 취소 및 환불 기준을 안내합니다.",
+        "본 환불 정책은 Polar를 통해 결제되는 InAmber Pro 유료 구독의 결제 취소 및 환불 기준을 안내합니다.",
       sections: [
         {
           heading: "1. 무료 플랜",
@@ -470,7 +470,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocKey, Record<Locale, LegalDocument>>
       title: "返金ポリシー",
       updatedAt: "2026-12-01",
       intro:
-        "本返金ポリシーは、InAmber Pro 有料サブスクリプションの提供開始後における解約および返金の条件を定めるものです。",
+        "本返金ポリシーは、Polar 決済で提供される InAmber Pro 有料サブスクリプションの解約および返金の条件を定めるものです。",
       sections: [
         {
           heading: "1. 無料プラン",
@@ -508,7 +508,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocKey, Record<Locale, LegalDocument>>
       title: "退款政策",
       updatedAt: "2026-12-01",
       intro:
-        "本退款政策说明在 InAmber Pro 在线付费订阅上线后，订阅取消与退款的相关规则。",
+        "本退款政策说明通过 Polar 支付的 InAmber Pro 付费订阅的取消与退款规则。",
       sections: [
         {
           heading: "1. 免费方案",

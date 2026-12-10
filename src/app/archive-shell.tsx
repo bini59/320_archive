@@ -151,7 +151,7 @@ export function ArchiveShell({
             <div className="flex min-w-0 items-center gap-2">
               <button
                 aria-expanded={!sidebarCollapsed}
-                aria-label={sidebarCollapsed ? "사이드바 펼치기" : "사이드바 접기"}
+                aria-label={sidebarCollapsed ? tNav("expandSidebar") : tNav("collapseSidebar")}
                 className="hidden size-7 flex-none cursor-pointer place-items-center rounded-[8px] border-0 bg-transparent text-fg-2 transition-colors hover:bg-panel hover:text-fg min-[880px]:grid"
                 onClick={toggleSidebar}
                 type="button"

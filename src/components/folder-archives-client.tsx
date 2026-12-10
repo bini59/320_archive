@@ -35,7 +35,7 @@ function ArchiveVisibilityRow({
       if (caught instanceof ApiError) {
         setError(caught.message);
       } else {
-        setError("공개 범위를 변경하지 못했습니다.");
+        setError(t("visibilityUpdateError"));
       }
     }
   }

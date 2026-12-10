@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { locales } from "@/i18n/config";
+import { BILLING_PRICING } from "@/lib/billing/presentation";
 import { buildLandingJsonLd, LANDING_FAQ_KEYS, serializeJsonLd } from "./json-ld";
 import { LEGAL_DOC_KEYS, LEGAL_DOCUMENTS } from "./legal-content";
 
@@ -21,13 +22,19 @@ describe("landing JSON-LD", () => {
 
       expect(software["@type"]).toBe("SoftwareApplication");
       expect(software.offers).toHaveLength(3);
-      expect(software.offers.map((offer) => offer.price)).toEqual(["0", "5", "39"]);
+      expect(software.offers.map((offer) => offer.price)).toEqual([
+        "0",
+        String(BILLING_PRICING.proMonthlyUsd),
+        String(BILLING_PRICING.proYearlyUsd),
+      ]);
 
       expect(faq["@type"]).toBe("FAQPage");
       expect(faq.mainEntity).toHaveLength(LANDING_FAQ_KEYS.length);
       for (const item of faq.mainEntity) {
         expect(item.name.length).toBeGreaterThan(0);
         expect(item.acceptedAnswer.text.length).toBeGreaterThan(0);
+        expect(item.name).not.toMatch(/\{\w+\}/);
+        expect(item.acceptedAnswer.text).not.toMatch(/\{\w+\}/);
       }
     }
   });

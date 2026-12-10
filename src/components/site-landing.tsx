@@ -13,6 +13,7 @@ import {
 } from "@/app/icons";
 import { PricingSection } from "@/components/pricing-section";
 import { isLocale, defaultLocale, type Locale } from "@/i18n/config";
+import { getLandingBillingParams } from "@/lib/billing/presentation";
 import { buildLandingJsonLd, LANDING_FAQ_KEYS, serializeJsonLd } from "@/lib/json-ld";
 
 function ProductPreview({
@@ -153,9 +154,10 @@ export async function SiteLanding({
     },
   ];
 
+  const billingParams = getLandingBillingParams();
   const faqs = LANDING_FAQ_KEYS.map(({ questionKey, answerKey }) => ({
-    question: t(questionKey),
-    answer: t(answerKey),
+    question: t(questionKey, billingParams),
+    answer: t(answerKey, billingParams),
   }));
 
   return (

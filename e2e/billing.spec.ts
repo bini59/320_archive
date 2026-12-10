@@ -203,7 +203,7 @@ test.describe("billing, webhooks, and plan quotas", () => {
     await expect(page.locator("#library-folder-error")).toContainText("최대 3개의 폴더만 만들 수 있습니다");
     const callout = page.locator(".upgrade-callout");
     await expect(callout).toBeVisible();
-    await expect(callout.getByRole("link", { name: "Pro 업그레이드" })).toHaveAttribute("href", "/settings#billing");
+    await expect(callout.getByRole("link", { name: /Upgrade to Pro|Pro 업그레이드/ })).toHaveAttribute("href", "/settings#billing");
     await expect(page.locator(".library-folder-card")).toHaveCount(3);
 
     // 2. Signed Polar webhooks (subscription.created -> subscription.active) upgrade user to Pro
