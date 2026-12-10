@@ -1,0 +1,28 @@
+{
+  "metadata": {
+    "title": "InAmber",
+    "description": "Preserve web pages in amber before they disappear."
+  },
+  "common": {
+    "brand": "InAmber",
+    "openApp": "Open App",
+    "exploreArchives": "Explore Public Archives"
+  },
+  "languageSwitcher": {
+    "label": "Language"
+  },
+  "site": {
+    "badge": "Personal Web Archive",
+    "heroTitle": "Preserve the web before it fades.",
+    "heroDescription": "Capture full rendered snapshots, clean reading views, and original HTML in your own searchable archive.",
+    "primaryCta": "Launch InAmber",
+    "secondaryCta": "Browse Public Archives",
+    "featuresTitle": "Built for lasting preservation",
+    "feature1Title": "Self-contained snapshots",
+    "feature1Description": "Saves rendered DOM, CSS, fonts, and images locally so pages remain viewable even after the source goes offline.",
+    "feature2Title": "Clean reading view",
+    "feature2Description": "Sanitized article layout alongside the original HTML and rendered snapshot.",
+    "feature3Title": "Organized library & sharing",
+    "feature3Description": "Keep private folders for research or share public archive links with anyone."
+  }
+}

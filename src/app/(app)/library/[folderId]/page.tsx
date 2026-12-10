@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { requireAuthenticatedSession } from "@/lib/auth";
 import { getArchiveService } from "@/lib/archive/service";
-import { FolderDataSkeleton } from "../../skeletons";
+import { FolderDataSkeleton } from "@/app/skeletons";
 import { FolderDataView, FolderView } from "@/components/folder-view";
 
 async function FolderData({ folderId }: { folderId: string }) {

@@ -1,39 +1,54 @@
 import type { Metadata } from "next";
 import { Geist_Mono } from "next/font/google";
-import "./globals.css";
-import { AppShell } from "./app-shell";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import { THEME_BOOT_SCRIPT } from "@/lib/preferences";
+import "./globals.css";
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
 });
 
-export const metadata: Metadata = {
-  title: "Archive",
-  icons: {
-    icon: [
-      { url: "https://static.bini59.dev/logo/logo-32.png", type: "image/png", sizes: "32x32" },
-      { url: "https://static.bini59.dev/logo/logo-128.png", type: "image/png", sizes: "128x128" },
-    ],
-  },
-  description: "개인용 웹 아카이브",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("metadata");
+  const appOrigin = process.env.APP_ORIGIN?.trim().replace(/\/$/, "") || "https://archive.bini59.dev";
 
-export default function RootLayout({
+  return {
+    metadataBase: new URL(appOrigin),
+    title: {
+      default: t("title"),
+      template: `%s · ${t("title")}`,
+    },
+    description: t("description"),
+    icons: {
+      icon: [
+        { url: "https://static.bini59.dev/logo/logo-32.png", type: "image/png", sizes: "32x32" },
+        { url: "https://static.bini59.dev/logo/logo-128.png", type: "image/png", sizes: "128x128" },
+      ],
+    },
+  };
+}
+
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const locale = await getLocale();
+  const messages = await getMessages();
+
   return (
     <html
-      lang="ko"
+      lang={locale}
       className={geistMono.variable}
       suppressHydrationWarning
     >
       <head><script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} /></head>
       <body>
-        <AppShell>{children}</AppShell>
+        <NextIntlClientProvider locale={locale} messages={messages}>
+          {children}
+        </NextIntlClientProvider>
       </body>
     </html>
   );

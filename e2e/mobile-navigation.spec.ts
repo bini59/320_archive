@@ -13,7 +13,7 @@ async function createArchive(page: Page) {
   const folderName = `Mobile ${Date.now()}-${Math.random()}`;
   await page.getByLabel("새 폴더 이름").fill(folderName);
   await page.getByRole("button", { name: "폴더 만들기" }).click();
-  await page.goto("/");
+  await page.goto("/app");
   await page.getByLabel("보관 폴더").selectOption({ label: folderName });
   await page.getByLabel(/URL/i).fill("http://mobile-tabs.fixture.test:3101/success");
   await page.getByRole("button", { name: /아카이브 추가|보관|저장|제출|캡처/ }).click();
@@ -35,7 +35,7 @@ test("opens primary navigation in a drawer with the active route", async ({ page
   expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.width);
 
   await navigation.getByRole("link", { name: "사이트 등록" }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/app$/);
   await expect(navigation).toBeHidden();
 });
 

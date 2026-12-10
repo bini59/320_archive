@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 
 function label(pathname: string): string {
-  if (pathname === "/") return "사이트 등록";
+  if (pathname === "/app" || pathname === "/") return "사이트 등록";
   if (pathname === "/settings") return "사이트 환경설정";
   if (pathname === "/archives") return "공개 아카이브";
   if (pathname.startsWith("/archives/")) return "스냅숏";
@@ -17,7 +17,7 @@ export function Breadcrumb() {
 
   return (
     <nav aria-label="현재 위치" className="crumb mono">
-      <Link href="/">archive</Link>
+      <Link href="/app">InAmber</Link>
       {detail ? (
         <>
           <span aria-hidden="true">/</span>

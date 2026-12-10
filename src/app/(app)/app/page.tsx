@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { requireAuthenticatedSession } from "@/lib/auth";
 import { getArchiveService } from "@/lib/archive/service";
-import { HomeDataSkeleton } from "./skeletons";
+import { HomeDataSkeleton } from "@/app/skeletons";
 import { HomeView } from "@/components/home-view";
 import { HomeDataView } from "@/components/home-data";
 

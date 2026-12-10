@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { requireAuthenticatedSession } from "@/lib/auth";
 import { getArchiveService } from "@/lib/archive/service";
-import { LibraryDataSkeleton } from "../skeletons";
+import { LibraryDataSkeleton } from "@/app/skeletons";
 import { LibraryDataView, LibraryView } from "@/components/library-view";
 
 async function LibraryData({ searchParams }: { searchParams: Promise<{ returnTo?: string }> }) {

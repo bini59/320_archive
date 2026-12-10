@@ -126,7 +126,7 @@ export async function createFolderAction(formData: FormData): Promise<void> {
   const result = await createFolderResult(formData);
   if (result.error || !result.folder) return;
   const returnTo = formData.get("returnTo");
-  redirect(returnTo === "/" ? `/?folderId=${encodeURIComponent(result.folder.id)}` : "/library");
+  redirect(returnTo === "/app" || returnTo === "/" ? `/app?folderId=${encodeURIComponent(result.folder.id)}` : "/library");
 }
 
 export async function createFolderModalAction(formData: FormData): Promise<FolderFormState> {
@@ -174,7 +174,7 @@ export async function logoutAction(): Promise<void> {
   }
   jar.delete({ name: "sid", path: "/" });
 
-  redirect(loginUrl(`${await currentAppOrigin()}/`).toString());
+  redirect(loginUrl(`${await currentAppOrigin()}/app`).toString());
 }
 
 export async function adminSignInAction(_previousState: AdminSignInState, formData: FormData): Promise<AdminSignInState> {

@@ -146,7 +146,7 @@ export async function requireAuthenticatedSession() {
   const sid = (await cookies()).get("sid")?.value;
   const identity = await verifySession(sid);
   if (!identity || identity.membership?.status !== "active") {
-    redirect(loginUrl(`${await currentAppOrigin()}/`).toString());
+    redirect(loginUrl(`${await currentAppOrigin()}/app`).toString());
   }
   return identity;
 }
