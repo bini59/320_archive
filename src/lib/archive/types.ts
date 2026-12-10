@@ -1,3 +1,5 @@
+import type { Subscription, UpsertSubscriptionInput, UserUsage } from "../billing/plans";
+
 export const ARCHIVE_STATUSES = ["pending", "saved", "failed"] as const;
 export type ArchiveStatus = (typeof ARCHIVE_STATUSES)[number];
 export const CAPTURE_FAILURE_MESSAGES = { invalid_url: "안전하게 접근할 수 없는 URL입니다.", network: "페이지에 연결할 수 없습니다.", timeout: "페이지 응답 시간이 초과되었습니다.", not_html: "HTML 페이지가 아닙니다.", unsupported_mime: "지원하지 않는 콘텐츠 형식입니다.", too_large: "페이지가 허용된 크기를 초과했습니다.", too_many_requests: "페이지의 요청 수가 허용된 한도를 초과했습니다.", redirect: "리디렉션이 너무 많거나 안전하지 않습니다.", overloaded: "현재 캡처 요청이 많습니다. 잠시 후 다시 시도해 주세요.", rate_limited: "요청 한도를 초과했습니다. 잠시 후 다시 시도해 주세요.", quota_exceeded: "저장 공간 한도에 도달했습니다.", capture_failed: "페이지를 저장하지 못했습니다." } as const;
@@ -52,6 +54,10 @@ export interface ArchiveRepository {
   listPendingFileCleanups(): string[];
   completeFileCleanup(id: string): void;
   reserveBudget(input: { windowMs: number; maxSubmissions: number; maxStoredBytes: number; reserveBytes: number; timeoutMs: number }): BudgetReservation | null;
+  getSubscription(userId: string): Subscription | null;
+  upsertSubscription(input: UpsertSubscriptionInput): Subscription;
+  recordWebhookEventIfNew(eventId: string, eventType: string): boolean;
+  getUserUsage(ownerId: string): UserUsage;
   close(): void;
 }
 export interface CapturedPage { bytes: Uint8Array; finalUrl: string; contentType: string; rendered?: Uint8Array; renderedAssets?: CapturedAsset[] }

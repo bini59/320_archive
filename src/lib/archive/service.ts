@@ -28,6 +28,14 @@ import {
 } from "./types";
 import { normalizeArchiveUrl } from "./url";
 import { parseTags } from "./tags";
+import {
+  getPlanLimits,
+  resolveEffectivePlan,
+  type Subscription,
+  type UpsertSubscriptionInput,
+  type UserEntitlement,
+  type UserUsage,
+} from "../billing/plans";
 
 export class ArchiveService {
   constructor(
@@ -220,6 +228,17 @@ export class ArchiveService {
     const archive = this.repository.findOwnedById(ownerId, id);
     if (!archive || archive.status !== "saved" || !archive.snapshot) return null;
     return { archive, stored: await this.store.readAsset(id, key) };
+  }
+
+  getSubscription(userId: string): Subscription | null { return this.repository.getSubscription(userId); }
+  upsertSubscription(input: UpsertSubscriptionInput): Subscription { return this.repository.upsertSubscription(input); }
+  recordWebhookEventIfNew(eventId: string, eventType: string): boolean { return this.repository.recordWebhookEventIfNew(eventId, eventType); }
+  getUserUsage(ownerId: string): UserUsage { return this.repository.getUserUsage(ownerId); }
+  getUserEntitlement(userId: string, now?: Date | number): UserEntitlement {
+    const subscription = this.repository.getSubscription(userId);
+    const plan = resolveEffectivePlan(subscription, now);
+    const usage = this.repository.getUserUsage(userId);
+    return { plan, subscription, usage, limits: getPlanLimits(plan) };
   }
 
   close() {
