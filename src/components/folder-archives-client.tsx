@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import type { Archive, ArchiveVisibility, Folder } from "@/lib/archive/types";
 import { ApiError, useFolderArchivesQuery, useSetArchiveVisibilityMutation } from "@/lib/query";
-import { useUiStore } from "@/stores";
+import { useUiStore, type ListSortOrder, type ListVisibilityFilter } from "@/stores";
 import { archiveTitle, formatArchiveDate } from "./folder-view-utils";
 
 function ArchiveVisibilityRow({
@@ -79,15 +79,20 @@ export function FolderArchivesClient({
   locale: string;
 }) {
   const t = useTranslations("folder");
-  const { data } = useFolderArchivesQuery(initialFolder.id, {
-    folder: initialFolder,
-    archives: initialArchives,
-  });
+  const initialData = useMemo(
+    () => ({ folder: initialFolder, archives: initialArchives }),
+    [initialFolder, initialArchives],
+  );
+  const { data } = useFolderArchivesQuery(initialFolder.id, initialData);
 
   const folder = data?.folder ?? initialFolder;
   const archives = data?.archives ?? initialArchives;
   const listSort = useUiStore((state) => state.listSort);
   const listVisibilityFilter = useUiStore((state) => state.listVisibilityFilter);
+  const setListSort = useUiStore((state) => state.setListSort);
+  const setListVisibilityFilter = useUiStore((state) => state.setListVisibilityFilter);
+  const resetListFilters = useUiStore((state) => state.resetListFilters);
+  const hasActiveFilters = listSort !== "newest" || listVisibilityFilter !== "all";
 
   const visibleArchives = useMemo(() => {
     const filtered =
@@ -124,6 +129,41 @@ export function FolderArchivesClient({
           <h2 id="folder-archives-heading">{t("archivesHeading")}</h2>
           <span className="muted nums">{t("count", { count: visibleArchives.length })}</span>
         </div>
+        {archives.length > 0 ? (
+          <div className="toolbar mb-3 flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-1.5 text-xs">
+              <span className="muted">{t("filterLabel")}</span>
+              <select
+                aria-label={t("filterLabel")}
+                className="input"
+                onChange={(event) => setListVisibilityFilter(event.target.value as ListVisibilityFilter)}
+                value={listVisibilityFilter}
+              >
+                <option value="all">{t("filterAll")}</option>
+                <option value="private">{t("visibilityPrivate")}</option>
+                <option value="public">{t("visibilityPublic")}</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-1.5 text-xs">
+              <span className="muted">{t("sortLabel")}</span>
+              <select
+                aria-label={t("sortLabel")}
+                className="input"
+                onChange={(event) => setListSort(event.target.value as ListSortOrder)}
+                value={listSort}
+              >
+                <option value="newest">{t("sortNewest")}</option>
+                <option value="oldest">{t("sortOldest")}</option>
+                <option value="title">{t("sortTitle")}</option>
+              </select>
+            </label>
+            {hasActiveFilters ? (
+              <button className="btn btn-ghost btn-sm" onClick={resetListFilters} type="button">
+                {t("resetFilters")}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
         {visibleArchives.length ? (
           <ul aria-labelledby="folder-archives-heading" className="folder-archive-cards">
             {visibleArchives.map((archive) => {

@@ -67,12 +67,15 @@ export function ArchiveShell({
               <Badge tone="neutral">{folders.length}</Badge>
             </span>
           ) : undefined,
-        children: folders.map((folder) => ({
-          id: `folder:${folder.id}`,
-          label: folder.name,
-          href: `/library/${folder.id}`,
-          icon: <FolderIcon size={14} />,
-        })),
+        children: folders.map((folder) => {
+          const isOptimistic = folder.id.startsWith("optimistic-");
+          return {
+            id: `folder:${folder.id}`,
+            label: folder.name,
+            href: isOptimistic ? undefined : `/library/${folder.id}`,
+            icon: <FolderIcon size={14} />,
+          };
+        }),
       },
       { id: "settings", label: tNav("settings"), href: "/settings", icon: <SettingsIcon size={15} /> },
     ],
@@ -91,7 +94,16 @@ export function ArchiveShell({
 
   const activeId = activeNavId(pathname);
   const onLogout = () => startTransition(() => logoutAction());
-  const renderLink = (item: NavItem, inner: React.ReactNode) => <Link href={item.href ?? "/app"}>{inner}</Link>;
+  const renderLink = (item: NavItem, inner: React.ReactNode) => {
+    if (!item.href) {
+      return (
+        <span aria-busy="true" aria-disabled="true" className="pointer-events-none opacity-65">
+          {inner}
+        </span>
+      );
+    }
+    return <Link href={item.href}>{inner}</Link>;
+  };
   const sidebarFoot = (
     <div className="sidebar-controls">
       <LanguageSwitcher compact />
@@ -162,10 +174,17 @@ export function ArchiveShell({
               <Breadcrumb folders={folders} />
             </div>
           }
+          onLogout={sidebarCollapsed ? onLogout : undefined}
           onMenuOpen={openMobileDrawer}
           user={user}
         >
           <CommandPalette />
+          {sidebarCollapsed ? (
+            <div className="hidden items-center gap-1.5 min-[880px]:flex">
+              <LanguageSwitcher compact />
+              <ThemeToggle />
+            </div>
+          ) : null}
         </Topbar>
         <main className="w-full max-w-[1240px] flex-1 px-6 pt-3 pb-[60px]">{children}</main>
       </div>

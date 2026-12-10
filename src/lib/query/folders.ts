@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient, type UseMutationOptions } from "@tanstack/react-query";
 import type { Folder } from "@/lib/archive/types";
 import {
   createFolderApi,
@@ -11,29 +11,43 @@ import {
   type FolderArchivesPayload,
 } from "./api";
 import { queryKeys } from "./keys";
+import { useSyncInitialData } from "./sync";
 
-export function useFoldersQuery(initialData?: Folder[]) {
+export function useFoldersQuery(initialData?: Folder[], initialDataUpdatedAt?: number) {
+  const queryKey = queryKeys.folders.list();
+  useSyncInitialData(queryKey, initialData, initialDataUpdatedAt);
   return useQuery({
-    queryKey: queryKeys.folders.list(),
+    queryKey,
     queryFn: fetchFolders,
     initialData,
+    initialDataUpdatedAt,
   });
 }
 
-export function useFolderArchivesQuery(folderId: string, initialData?: FolderArchivesPayload) {
+export function useFolderArchivesQuery(
+  folderId: string,
+  initialData?: FolderArchivesPayload,
+  initialDataUpdatedAt?: number,
+) {
+  const queryKey = queryKeys.folders.archives(folderId);
+  useSyncInitialData(queryKey, initialData, initialDataUpdatedAt);
   return useQuery({
-    queryKey: queryKeys.folders.archives(folderId),
+    queryKey,
     queryFn: () => fetchFolderArchives(folderId),
     initialData,
+    initialDataUpdatedAt,
     enabled: Boolean(folderId),
   });
 }
 
-export function useCreateFolderMutation() {
-  const queryClient = useQueryClient();
+type CreateFolderContext = { previous: Folder[] | undefined; optimisticId: string };
 
-  return useMutation({
-    mutationFn: (name: string) => createFolderApi(name),
+export function createFolderMutationOptions(
+  queryClient: QueryClient,
+  mutationFn: (name: string) => Promise<Folder> = createFolderApi,
+): UseMutationOptions<Folder, Error, string, CreateFolderContext> {
+  return {
+    mutationFn,
     onMutate: async (rawName) => {
       await queryClient.cancelQueries({ queryKey: queryKeys.folders.list() });
       const previous = queryClient.getQueryData<Folder[]>(queryKeys.folders.list());
@@ -67,14 +81,28 @@ export function useCreateFolderMutation() {
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.folders.all });
     },
-  });
+  };
 }
 
-export function useRenameFolderMutation() {
+export function useCreateFolderMutation() {
   const queryClient = useQueryClient();
+  return useMutation(createFolderMutationOptions(queryClient));
+}
 
-  return useMutation({
-    mutationFn: ({ folderId, name }: { folderId: string; name: string }) => renameFolderApi(folderId, name),
+type RenameFolderVariables = { folderId: string; name: string };
+type RenameFolderContext = {
+  previousList: Folder[] | undefined;
+  previousDetail: FolderArchivesPayload | undefined;
+  folderId: string;
+};
+
+export function renameFolderMutationOptions(
+  queryClient: QueryClient,
+  mutationFn: (variables: RenameFolderVariables) => Promise<Folder> = ({ folderId, name }) =>
+    renameFolderApi(folderId, name),
+): UseMutationOptions<Folder, Error, RenameFolderVariables, RenameFolderContext> {
+  return {
+    mutationFn,
     onMutate: async ({ folderId, name }) => {
       await queryClient.cancelQueries({ queryKey: queryKeys.folders.all });
       const previousList = queryClient.getQueryData<Folder[]>(queryKeys.folders.list());
@@ -111,14 +139,23 @@ export function useRenameFolderMutation() {
       void queryClient.invalidateQueries({ queryKey: queryKeys.folders.list() });
       void queryClient.invalidateQueries({ queryKey: queryKeys.folders.detail(variables.folderId) });
     },
-  });
+  };
 }
 
-export function useDeleteFolderMutation() {
+export function useRenameFolderMutation() {
   const queryClient = useQueryClient();
+  return useMutation(renameFolderMutationOptions(queryClient));
+}
 
-  return useMutation({
-    mutationFn: (folderId: string) => deleteFolderApi(folderId),
+type DeleteFolderResult = { deleted: true; id: string };
+type DeleteFolderContext = { previous: Folder[] | undefined };
+
+export function deleteFolderMutationOptions(
+  queryClient: QueryClient,
+  mutationFn: (folderId: string) => Promise<DeleteFolderResult> = deleteFolderApi,
+): UseMutationOptions<DeleteFolderResult, Error, string, DeleteFolderContext> {
+  return {
+    mutationFn,
     onMutate: async (folderId) => {
       await queryClient.cancelQueries({ queryKey: queryKeys.folders.list() });
       const previous = queryClient.getQueryData<Folder[]>(queryKeys.folders.list());
@@ -141,5 +178,10 @@ export function useDeleteFolderMutation() {
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.folders.list() });
     },
-  });
+  };
+}
+
+export function useDeleteFolderMutation() {
+  const queryClient = useQueryClient();
+  return useMutation(deleteFolderMutationOptions(queryClient));
 }

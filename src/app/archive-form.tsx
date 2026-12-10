@@ -4,10 +4,10 @@ import { useActionState, useCallback, useEffect, useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { Folder } from "@/lib/archive/types";
-import { queryKeys, useFoldersQuery } from "@/lib/query";
+import { isNextRedirectError, queryKeys, useFoldersQuery } from "@/lib/query";
 import { useUiStore } from "@/stores";
 import { createArchiveAction, retryArchiveAction } from "./actions";
-import { initialArchiveFormState } from "./archive-form-state";
+import { initialArchiveFormState, type ArchiveFormState } from "./archive-form-state";
 import { FolderCreateModal } from "./folder-create-modal";
 
 type ArchiveFormProps = {
@@ -44,11 +44,73 @@ export function ArchiveForm({
     requestAnimationFrame(() => folderSelectRef.current?.focus());
   }, [closeModal]);
 
+  const createActionWithInvalidate = useCallback(
+    async (previousState: ArchiveFormState, formData: FormData): Promise<ArchiveFormState> => {
+      const submittedFolderId = formData.get("folderId");
+      let shouldInvalidate = false;
+      try {
+        const nextState = await createArchiveAction(previousState, formData);
+        if (!nextState || Boolean(nextState.archiveId)) {
+          shouldInvalidate = true;
+        }
+        return nextState;
+      } catch (error) {
+        if (isNextRedirectError(error)) {
+          shouldInvalidate = true;
+        }
+        throw error;
+      } finally {
+        if (shouldInvalidate) {
+          if (typeof submittedFolderId === "string" && submittedFolderId) {
+            void queryClient.invalidateQueries({ queryKey: queryKeys.folders.archives(submittedFolderId) });
+          }
+          void queryClient.invalidateQueries({ queryKey: queryKeys.archives.lists() });
+        }
+      }
+    },
+    [queryClient],
+  );
+
+  const retryActionWithInvalidate = useCallback(
+    async (previousState: ArchiveFormState, formData: FormData): Promise<ArchiveFormState> => {
+      const submittedArchiveId = formData.get("archiveId");
+      let shouldInvalidate = false;
+      try {
+        const nextState = await retryArchiveAction(previousState, formData);
+        if (!nextState || Boolean(nextState.archiveId)) {
+          shouldInvalidate = true;
+        }
+        return nextState;
+      } catch (error) {
+        if (isNextRedirectError(error)) {
+          shouldInvalidate = true;
+        }
+        throw error;
+      } finally {
+        if (shouldInvalidate) {
+          if (typeof submittedArchiveId === "string" && submittedArchiveId) {
+            void queryClient.invalidateQueries({ queryKey: queryKeys.archives.detail(submittedArchiveId) });
+          }
+          if (selectedFolderId) {
+            void queryClient.invalidateQueries({ queryKey: queryKeys.folders.archives(selectedFolderId) });
+          } else {
+            void queryClient.invalidateQueries({ queryKey: queryKeys.folders.all });
+          }
+          void queryClient.invalidateQueries({ queryKey: queryKeys.archives.lists() });
+        }
+      }
+    },
+    [queryClient, selectedFolderId],
+  );
+
   const [state, formAction, pending] = useActionState(
-    createArchiveAction,
+    createActionWithInvalidate,
     initialArchiveFormState,
   );
-  const [retryState, retryAction, retryPending] = useActionState(retryArchiveAction, initialArchiveFormState);
+  const [retryState, retryAction, retryPending] = useActionState(
+    retryActionWithInvalidate,
+    initialArchiveFormState,
+  );
 
   useEffect(() => {
     if (!state.formContext) return;
@@ -64,12 +126,6 @@ export function ArchiveForm({
         action={formAction}
         aria-busy={pending}
         className="archive-form-fields"
-        onSubmit={() => {
-          if (selectedFolderId) {
-            void queryClient.invalidateQueries({ queryKey: queryKeys.folders.archives(selectedFolderId) });
-          }
-          void queryClient.invalidateQueries({ queryKey: queryKeys.archives.lists() });
-        }}
       >
         {returnTo ? <input name="returnTo" type="hidden" value={returnTo} /> : null}
         <div className="form-row folder-picker-row archive-form-folder">
@@ -95,7 +151,11 @@ export function ArchiveForm({
               value={selectedFolderId}
             >
               <option disabled value="">{t("folderPlaceholder")}</option>
-              {availableFolders.map((folder) => <option key={folder.id} value={folder.id}>{folder.name}</option>)}
+              {availableFolders.map((folder) => (
+                <option disabled={folder.id.startsWith("optimistic-")} key={folder.id} value={folder.id}>
+                  {folder.name}
+                </option>
+              ))}
               <option value="__new__">{t("newFolderOption")}</option>
             </select>
           </label>
