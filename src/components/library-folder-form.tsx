@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { createFolderFormAction } from "@/app/actions";
 import { initialFolderFormState } from "@/app/folder-form-state";
+import { BILLING_SETTINGS_HREF } from "@/lib/billing/presentation";
 
 export function LibraryFolderForm({ returnTo }: { returnTo?: string }) {
   const [state, formAction, pending] = useActionState(createFolderFormAction, initialFolderFormState);
@@ -34,9 +35,10 @@ export function LibraryFolderForm({ returnTo }: { returnTo?: string }) {
         </p>
       ) : null}
       {state.upgradeRequired ? (
-        <p className="dim text-xs mt-1" role="status">
-          Pro 플랜으로 업그레이드하면 폴더를 무제한으로 만들 수 있습니다.
-        </p>
+        <div className="upgrade-callout" role="status">
+          <span>Pro 플랜으로 업그레이드하면 폴더를 무제한으로 만들 수 있습니다.</span>
+          <a className="btn btn-primary btn-sm" href={BILLING_SETTINGS_HREF}>Pro 업그레이드</a>
+        </div>
       ) : null}
     </>
   );

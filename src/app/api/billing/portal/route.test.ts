@@ -89,7 +89,7 @@ describe("GET /api/billing/portal", () => {
     expect(mocks.getExternalCustomer).not.toHaveBeenCalled();
     expect(mocks.createCustomerSession).toHaveBeenCalledWith({
       customer_id: "cus_db_1",
-      return_url: "https://archive.example.test/app/settings",
+      return_url: "https://archive.example.test/settings",
     });
   });
 
@@ -114,7 +114,7 @@ describe("GET /api/billing/portal", () => {
     expect(mocks.getExternalCustomer).toHaveBeenCalledWith("user-2");
     expect(mocks.createCustomerSession).toHaveBeenCalledWith({
       customer_id: "cus_ext_2",
-      return_url: "https://archive.example.test/app/settings",
+      return_url: "https://archive.example.test/settings",
     });
   });
 

@@ -55,7 +55,7 @@ export async function GET() {
     const appOrigin = await currentAppOrigin();
     const session = await polar.customerSessions.create({
       customer_id: polarCustomerId,
-      return_url: `${appOrigin}/app/settings`,
+      return_url: `${appOrigin}/settings`,
     });
 
     return NextResponse.redirect(session.customer_portal_url, {
