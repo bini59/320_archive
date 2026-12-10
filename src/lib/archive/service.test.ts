@@ -70,6 +70,7 @@ async function fixture(options: {
     },
     options.assetFetcher,
     { maxCount:20,maxBytes:1_000,timeoutMs:options.assetTimeoutMs??10_000 },
+    undefined,
     options.cancelSubscription,
   );
   services.push(service);
@@ -262,8 +263,10 @@ describe("ArchiveService synchronous capture", () => {
       }],
     });
     const { archiveRoot, service } = await fixture({ capture, maxStoredBytes: 10_000, reserveBytes: 2_000 });
+    service.syncUser({ userId: "pro-user", email: null, name: "Pro", avatarUrl: null, membership: { role: "member", status: "active" } });
+    service.upsertSubscription({ userId: "pro-user", plan: "pro", status: "active" });
 
-    const result = await service.create("https://example.com/rendered");
+    const result = await service.create("https://example.com/rendered", "", "pro-user");
 
     expect(result.archive.status).toBe("saved");
     expect(await readFile(path.join(archiveRoot, result.archive.id, "rendered.html"), "utf8")).toContain("hydrated");

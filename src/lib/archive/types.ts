@@ -4,6 +4,22 @@ export const ARCHIVE_STATUSES = ["pending", "saved", "failed"] as const;
 export type ArchiveStatus = (typeof ARCHIVE_STATUSES)[number];
 export const CAPTURE_FAILURE_MESSAGES = { invalid_url: "안전하게 접근할 수 없는 URL입니다.", network: "페이지에 연결할 수 없습니다.", timeout: "페이지 응답 시간이 초과되었습니다.", not_html: "HTML 페이지가 아닙니다.", unsupported_mime: "지원하지 않는 콘텐츠 형식입니다.", too_large: "페이지가 허용된 크기를 초과했습니다.", too_many_requests: "페이지의 요청 수가 허용된 한도를 초과했습니다.", redirect: "리디렉션이 너무 많거나 안전하지 않습니다.", overloaded: "현재 캡처 요청이 많습니다. 잠시 후 다시 시도해 주세요.", rate_limited: "요청 한도를 초과했습니다. 잠시 후 다시 시도해 주세요.", quota_exceeded: "저장 공간 한도에 도달했습니다.", capture_failed: "페이지를 저장하지 못했습니다." } as const;
 export type CaptureFailureCode = keyof typeof CAPTURE_FAILURE_MESSAGES;
+export const PLAN_LIMIT_MESSAGES = {
+  plan_archive_limit: "무료 플랜에서는 최대 30개의 아카이브만 보관할 수 있습니다. Pro로 업그레이드하면 무제한으로 보관할 수 있습니다.",
+  plan_storage_limit: "무료 플랜 저장 용량(200MB) 한도에 도달했습니다. 기존 아카이브를 정리하거나 Pro로 업그레이드해 주세요.",
+  plan_folder_limit: "무료 플랜에서는 최대 3개의 폴더만 만들 수 있습니다. Pro로 업그레이드하면 무제한으로 만들 수 있습니다.",
+} as const;
+export type PlanLimitCode = keyof typeof PLAN_LIMIT_MESSAGES;
+export class PlanLimitError extends Error {
+  readonly code: PlanLimitCode;
+  readonly upgradeRequired: boolean;
+  constructor(code: PlanLimitCode, message: string = PLAN_LIMIT_MESSAGES[code], upgradeRequired = true) {
+    super(message);
+    this.name = "PlanLimitError";
+    this.code = code;
+    this.upgradeRequired = upgradeRequired;
+  }
+}
 export const RETRYABLE_CAPTURE_FAILURE_CODES = ["network", "timeout", "too_many_requests", "overloaded", "rate_limited", "quota_exceeded", "capture_failed"] as const satisfies readonly CaptureFailureCode[];
 export type RetryableCaptureFailureCode = (typeof RETRYABLE_CAPTURE_FAILURE_CODES)[number];
 export function isRetryableCaptureFailure(code: CaptureFailureCode | null): code is RetryableCaptureFailureCode {
@@ -34,6 +50,7 @@ export interface ArchiveRepository {
   createOrGet(input: { ownerId?: string; folderId?: string | null; visibility?: ArchiveVisibility; originalUrl: string; normalizedUrl: string; tags?: Tag[] }): ArchiveCreationResult;
   findById(id: string): Archive | null;
   findOwnedById(ownerId: string, id: string): Archive | null;
+  findOwnedByNormalizedUrl(ownerId: string, normalizedUrl: string): Archive | null;
   findPublicById(id: string): Archive | null;
   listOwned(ownerId: string, folderId?: string | null): Archive[];
   markSaved(id: string, snapshot: Snapshot, indexText?: string, tags?: Tag[]): Archive | null;
@@ -63,7 +80,7 @@ export interface ArchiveRepository {
   close(): void;
 }
 export interface CapturedPage { bytes: Uint8Array; finalUrl: string; contentType: string; rendered?: Uint8Array; renderedAssets?: CapturedAsset[] }
-export interface CaptureContext { archiveId: string }
+export interface CaptureContext { archiveId: string; renderedCaptureEnabled?: boolean; maxAssetTotalBytes?: number }
 export interface CaptureClient { capture(url: string, signal?: AbortSignal, context?: CaptureContext): Promise<CapturedPage>; close?(): Promise<void> | void }
 export const ASSET_MIME_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp", "image/avif", "application/pdf", "text/plain"] as const;
 export const RENDERED_ASSET_MIME_TYPES = ["text/css", "font/woff", "font/woff2", "font/ttf", "font/otf", "application/font-woff", "application/vnd.ms-fontobject"] as const;

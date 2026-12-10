@@ -150,6 +150,7 @@ export class SqliteArchiveRepository implements ArchiveRepository {
   }
   findById(id: string) { const r = this.database.prepare("SELECT * FROM archives WHERE id=?").get(id) as Row | undefined; return r ? archive(r, this.tags(id)) : null; }
   findOwnedById(ownerId: string, id: string) { const r = this.database.prepare("SELECT * FROM archives WHERE id=? AND owner_id=?").get(id, ownerId) as Row | undefined; return r ? archive(r, this.tags(id)) : null; }
+  findOwnedByNormalizedUrl(ownerId: string, normalizedUrl: string) { const r = this.database.prepare("SELECT * FROM archives WHERE owner_id=? AND normalized_url=?").get(ownerId, normalizedUrl) as Row | undefined; return r ? archive(r, this.tags(String(r.id))) : null; }
   findPublicById(id: string) { const r = this.database.prepare("SELECT * FROM archives WHERE id=? AND visibility='public' AND status='saved'").get(id) as Row | undefined; return r ? archive(r, this.tags(id)) : null; }
   listOwned(ownerId: string, folderId?: string | null) { const rows = (this.database.prepare(`SELECT * FROM archives WHERE owner_id=? ${folderId === undefined ? "" : "AND folder_id IS ?"} ORDER BY created_at DESC,id DESC`) as any).all(...(folderId === undefined ? [ownerId] : [ownerId, folderId])) as Iterable<Row>; return Array.from(rows, r => archive(r, this.tags(String(r.id)))); }
 

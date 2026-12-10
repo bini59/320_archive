@@ -99,7 +99,17 @@ export function ArchiveForm({
           {state.error ? <span className="error">{state.error}</span> : null}
         </p>
         {state.errorKind ? <p className="dim text-xs" role="status">
-          {state.errorKind === "quota" ? "저장 공간 한도 문제입니다." : state.errorKind === "rate" ? "요청 제한에 걸렸습니다." : state.errorKind === "concurrency" ? "동시에 처리할 수 있는 요청 수를 초과했습니다." : state.errorKind === "permanent" ? "입력 또는 대상 페이지를 확인해야 합니다." : "일시적인 문제일 수 있습니다."}
+          {state.upgradeRequired
+            ? "플랜 한도에 도달했습니다. 기존 항목을 정리하거나 Pro 플랜으로 업그레이드하면 계속 이용할 수 있습니다."
+            : state.errorKind === "quota"
+              ? "저장 공간 한도 문제입니다."
+              : state.errorKind === "rate"
+                ? "요청 제한에 걸렸습니다."
+                : state.errorKind === "concurrency"
+                  ? "동시에 처리할 수 있는 요청 수를 초과했습니다."
+                  : state.errorKind === "permanent"
+                    ? "입력 또는 대상 페이지를 확인해야 합니다."
+                    : "일시적인 문제일 수 있습니다."}
         </p> : null}
         {state.archiveId && state.retryable ? (
           <div className="archive-action-row">

@@ -4,6 +4,7 @@ import {
   formContextFromData,
   formErrorForCaptureFailure,
   formErrorForInvalidTags,
+  formErrorForPlanLimit,
 } from "./archive-form-state";
 
 describe("formErrorForCaptureFailure", () => {
@@ -52,6 +53,26 @@ describe("formErrorForCaptureFailure", () => {
       folderId: "folder-1",
       visibility: "public",
       returnTo: "/library/folder-1",
+    });
+  });
+
+  it("returns structured upgrade state for plan limit errors", () => {
+    expect(formErrorForPlanLimit("plan_archive_limit")).toMatchObject({
+      limitCode: "plan_archive_limit",
+      upgradeRequired: true,
+      errorKind: "quota",
+      retryable: false,
+      folderError: null,
+      tagError: null,
+    });
+    expect(formErrorForPlanLimit("plan_storage_limit", "custom", false)).toEqual({
+      error: "custom",
+      folderError: null,
+      tagError: null,
+      limitCode: "plan_storage_limit",
+      upgradeRequired: false,
+      errorKind: "quota",
+      retryable: false,
     });
   });
 });

@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   requireAuthenticatedSession: vi.fn(),
+  create: vi.fn(),
+  createFolder: vi.fn(),
+  listFolders: vi.fn(),
   retry: vi.fn(),
   isArchiveAdmin: vi.fn(),
   updateTags: vi.fn(),
@@ -18,13 +21,27 @@ vi.mock("@/lib/auth", () => ({
   revokeSession: vi.fn(),
 }));
 vi.mock("@/lib/archive/service", () => ({
-  getArchiveService: () => ({ retry: mocks.retry, updateTags: mocks.updateTags, deleteArchive: mocks.deleteArchive }),
+  getArchiveService: () => ({
+    create: mocks.create,
+    createFolder: mocks.createFolder,
+    listFolders: mocks.listFolders,
+    retry: mocks.retry,
+    updateTags: mocks.updateTags,
+    deleteArchive: mocks.deleteArchive,
+  }),
 }));
 vi.mock("@/lib/admin", () => ({ isArchiveAdmin: mocks.isArchiveAdmin, startAdminSession: vi.fn(), endAdminSession: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidateTag: vi.fn(), revalidatePath: vi.fn(), updateTag: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
 
-import { deleteArchiveAction, retryArchiveAction, updateArchiveTagsAction } from "./actions";
+import {
+  createArchiveAction,
+  createFolderModalAction,
+  deleteArchiveAction,
+  retryArchiveAction,
+  updateArchiveTagsAction,
+} from "./actions";
+import { PlanLimitError } from "@/lib/archive/types";
 import { TagValidationError } from "@/lib/archive/tags";
 import { initialArchiveAdminState } from "./archive-admin-state";
 
@@ -49,6 +66,70 @@ describe("retryArchiveAction", () => {
 
     await expect(retryArchiveAction(state, data)).resolves.toEqual({ error: "아카이브를 찾을 수 없습니다." });
     expect(mocks.retry).toHaveBeenCalledWith("other-user", "private-archive");
+  });
+
+  it("returns structured upgrade state when retry hits a plan limit", async () => {
+    mocks.requireAuthenticatedSession.mockResolvedValue({ userId: "owner-1" });
+    const limitError = new PlanLimitError("plan_archive_limit");
+    mocks.retry.mockRejectedValueOnce(limitError);
+    const data = new FormData();
+    data.set("archiveId", "archive-1");
+
+    await expect(retryArchiveAction(state, data)).resolves.toEqual({
+      error: limitError.message,
+      folderError: null,
+      tagError: null,
+      limitCode: "plan_archive_limit",
+      upgradeRequired: true,
+      errorKind: "quota",
+      retryable: false,
+      archiveId: "archive-1",
+    });
+  });
+});
+
+describe("plan limit actions", () => {
+  it("returns structured upgrade state from createArchiveAction on plan limits", async () => {
+    mocks.requireAuthenticatedSession.mockResolvedValue({ userId: "owner-1" });
+    mocks.listFolders.mockReturnValue([{ id: "folder-1", name: "기본" }]);
+    const limitError = new PlanLimitError("plan_storage_limit");
+    mocks.create.mockRejectedValueOnce(limitError);
+
+    const data = new FormData();
+    data.set("folderId", "folder-1");
+    data.set("url", "https://example.com/post");
+    data.set("tags", "news");
+    data.set("visibility", "private");
+
+    await expect(createArchiveAction(state, data)).resolves.toMatchObject({
+      error: limitError.message,
+      limitCode: "plan_storage_limit",
+      upgradeRequired: true,
+      errorKind: "quota",
+      retryable: false,
+      formContext: {
+        url: "https://example.com/post",
+        tags: "news",
+        folderId: "folder-1",
+        visibility: "private",
+      },
+    });
+  });
+
+  it("returns structured upgrade state from createFolderModalAction on plan_folder_limit", async () => {
+    mocks.requireAuthenticatedSession.mockResolvedValue({ userId: "owner-1" });
+    const limitError = new PlanLimitError("plan_folder_limit");
+    mocks.createFolder.mockImplementationOnce(() => { throw limitError; });
+
+    const data = new FormData();
+    data.set("name", "네 번째 폴더");
+
+    await expect(createFolderModalAction(data)).resolves.toEqual({
+      folder: null,
+      error: limitError.message,
+      limitCode: "plan_folder_limit",
+      upgradeRequired: true,
+    });
   });
 });
 describe("archive admin actions", () => {
