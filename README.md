@@ -93,98 +93,43 @@ pnpm setup:auth
 
 ## Deployment
 
-프로덕션 이미지는 Next.js standalone 서버를 비-root 사용자(UID/GID `1001`)로 실행합니다. SQLite 데이터베이스와 저장 파일은 named volume의 `/data` 아래에 함께 보관됩니다.
+운영 환경은 Oracle k3s 클러스터의 `archive` namespace(Deployment `archive`, RWO PVC `data`를 `/data`에 마운트)에서 실행되며, GitOps 저장소 `bini59/homelab`(`apps/archive`)의 Flux가 배포를 관리합니다.
 
-```bash
-docker compose build
-docker compose up -d
-docker compose ps
-```
-
-서비스는 호스트 포트를 공개하지 않고 기존 external Docker network `api-net`에
-`archive-320` alias로 연결됩니다. 네트워크는 배포 전에 운영자가 한 번 생성해야 합니다.
-
-```bash
-docker network create api-net
-```
-
-기존 cloudflared 컨테이너도 `api-net`에 연결하고, Cloudflare Public Hostname의 origin을
-`http://archive-320:3000`으로 지정합니다. 이 저장소는 cloudflared token, ingress 또는
-컨테이너 구성을 생성하거나 변경하지 않습니다. 로그와 상태는 다음처럼 확인합니다.
-
-```bash
-docker compose logs -f app
-docker compose down
-```
-
-`docker compose down`은 컨테이너와 네트워크만 제거하며 `320_archive_data` named volume은 유지합니다. 데이터를 지우는 `docker compose down --volumes`는 백업을 확인한 뒤에만 사용해야 합니다. 호스트상의 실제 volume 위치가 필요하면 다음 명령으로 확인합니다.
-
-```bash
-docker volume inspect 320_archive_data
-```
-
-이미지는 다음 경로를 사용합니다. compose 환경 변수나 별도 실행 환경에서도 두 경로를 동일한 영속 volume 안에 두어야 합니다. Debian slim 기반 이미지에 ARM64 Playwright Chromium과 필요한 OS libraries를 함께 설치하므로 Alpine 기반 실행 이미지를 사용하지 않습니다.
+프로덕션 이미지는 Next.js standalone 서버를 비-root 사용자(UID/GID `1001`)로 실행합니다. Debian slim 기반 이미지에 ARM64 Playwright Chromium과 필요한 OS libraries를 함께 설치하므로 Alpine 기반 실행 이미지를 사용하지 않습니다. SQLite 데이터베이스와 저장 파일은 동일한 영속 `/data` 볼륨 안에 함께 보관해야 합니다.
 
 | 환경 변수 | 컨테이너 값 |
 | --- | --- |
 | `ARCHIVE_DATABASE_PATH` | `/data/archive.db` |
 | `ARCHIVE_STORAGE_ROOT` | `/data/archives` |
 
-이미지 내부에서 production browser가 정상인지 확인하려면 컨테이너가 실행된 뒤 다음 smoke를 사용할 수 있습니다.
+외부 노출은 Cloudflare Tunnel `oracle-k3s`에서 `http://archive.archive.svc.cluster.local:3000`으로 연결합니다. Cloudflare Tunnel ingress, 공개 도메인 TLS, 엣지 rate limit, k3s Secret(`archive/env`, `ghcr-pull`)은 운영 환경의 책임이며 이 저장소에서 생성하거나 변경하지 않습니다.
+
+### CI/CD (`staging -> main`)
+
+- **PR 및 `staging` 검증 (`.github/workflows/validate.yml`)**: `pull_request`와 `staging` 브랜치 `push` 시 GitHub-hosted ARM64 runner(`ubuntu-24.04-arm`)에서 `pnpm install --frozen-lockfile`, `lint`, `typecheck`, 단위·통합 테스트, Playwright E2E, production build, Docker build, 컨테이너 `/health/ready` 및 Chromium 실행 smoke test를 실행합니다. `**/*.md` 및 `docs/**`만 변경된 경우에는 실행을 건너뜁니다.
+- **프로덕션 이미지 발행 (`.github/workflows/cd.yml`)**: `staging -> main` 승격으로 코드 변경이 `main`에 push되면 ARM64 이미지를 `ghcr.io/bini59/320_archive:sha-<full-commit-sha>-<unix time>` immutable tag와 편의용 `latest` tag로 GHCR에 게시합니다(`**/*.md` 및 `docs/**` 변경 제외).
+- **k3s/Flux 롤아웃**: `bini59/homelab`(`apps/archive`)의 Flux ImagePolicy가 최신 `sha-<commit>-<ts>` 태그를 선택해 homelab 저장소에 커밋하고 롤아웃합니다(보통 2~3분). self-hosted runner와 호스트 배포 스크립트는 사용하지 않으며, 배포 전 자동 volume 백업도 수행하지 않습니다.
+
+### Local Docker execution
+
+로컬에서 프로덕션 이미지를 직접 빌드·실행해 볼 때는 저장소의 `Dockerfile`을 사용할 수 있습니다.
 
 ```bash
-docker exec "$(docker compose ps -q app)" node --input-type=module -e \
+docker build -t 320-archive:local .
+docker run --rm -p 3000:3000 \
+  -e ARCHIVE_DATABASE_PATH=/data/archive.db \
+  -e ARCHIVE_STORAGE_ROOT=/data/archives \
+  --tmpfs /data:rw,mode=1777 \
+  320-archive:local
+```
+
+이미지 내부에서 production browser가 정상인지 확인하려면 실행 중인 컨테이너에서 다음 smoke를 실행합니다.
+
+```bash
+docker exec <container-id> node --input-type=module -e \
   'import { chromium } from "playwright"; const browser = await chromium.launch(); await browser.close();'
 ```
 
-### Backup
+### Backup & Restore
 
-SQLite는 WAL 파일을 사용할 수 있고 DB와 아카이브 파일이 함께 일관된 시점에 보존되어야 합니다. 실행 중인 DB 파일만 복사하지 말고, 앱을 중지한 뒤 `/data` volume 전체를 하나의 tar 파일로 백업합니다.
-
-```bash
-mkdir -p backups
-docker compose stop app
-docker run --rm \
-  -v 320_archive_data:/data:ro \
-  -v "$PWD/backups:/backup" \
-  alpine:3.22 tar -C /data -czf /backup/320-archive-data.tar.gz .
-docker compose start app
-```
-
-백업 파일이 생성됐는지 확인합니다.
-
-```bash
-tar -tzf backups/320-archive-data.tar.gz | head
-docker compose ps
-```
-
-### Restore
-
-복구 대상 앱을 중지하고 **비어 있는 새 volume**에 전체 백업을 풉니다. 아래 명령은 기존 운영 volume을 덮어쓰지 않으므로 복구 내용을 먼저 검증할 수 있습니다.
-
-```bash
-docker compose stop app
-docker volume create 320_archive_restore
-docker run --rm \
-  -v 320_archive_restore:/data \
-  -v "$PWD/backups:/backup:ro" \
-  alpine:3.22 sh -c 'test -z "$(ls -A /data)" && tar -C /data -xzf /backup/320-archive-data.tar.gz && chown -R 1001:1001 /data'
-docker run --rm -v 320_archive_restore:/data:ro alpine:3.22 ls -la /data
-```
-
-검증 후 `compose.yaml`의 volume 이름을 일시적으로 `320_archive_restore`로 바꾸거나, 동일 구성을 가리키는 compose override를 사용하여 앱을 시작합니다. `docker compose up -d` 후 health 상태, 아카이브 목록과 상세 페이지를 확인합니다. 복구 이미지/애플리케이션 버전은 백업을 만든 버전과 같거나 해당 데이터베이스 migration과 호환되는 버전을 사용하세요. 운영 volume을 교체하기 전 원본 volume도 별도로 보존하는 것을 권장합니다.
-
-Cloudflare Tunnel 컨테이너, 공개 도메인의 ingress, TLS 및 엣지 rate limit은 기존 운영 환경의 책임입니다. 이 저장소의 compose 파일은 Tunnel을 만들거나 설정하지 않습니다.
-
-### Automated CI/CD
-
-변경된 코드가 포함된 PR은 GitHub-hosted ARM64 runner에서 lint, typecheck, 단위·통합 테스트,
-Playwright E2E, production build, Docker build와 final-image Chromium launch smoke를 실행합니다. Markdown 및 `docs/`만 변경된 PR은 검증 workflow를 건너뜁니다. 변경된 코드가 포함된 `main` commit은
-`ghcr.io/bini59/320_archive:sha-<full-commit-sha>-<unix time>` immutable tag와 편의용 `latest` tag로
-게시됩니다.
-
-운영 배포는 Oracle 서버 k3s의 `archive` namespace(Deployment `archive`, PVC `data`를 `/data`에 마운트)이며
-GitOps 저장소 bini59/homelab(`apps/archive`)의 Flux가 관리합니다. Flux ImagePolicy가 가장 최근 SHA tag를 골라
-homelab에 커밋하고 롤아웃합니다(보통 2~3분). self-hosted runner와 배포 스크립트는 더 이상 쓰지 않으며,
-배포 전 자동 volume 백업도 하지 않습니다. 공개 hostname은 Cloudflare tunnel `oracle-k3s`에서
-`http://archive.archive.svc.cluster.local:3000`으로 연결됩니다.
+SQLite는 WAL 파일을 사용할 수 있으므로 DB 파일만 따로 복사하지 말고, 애플리케이션을 중지한 상태에서 `/data` 디렉터리 전체(DB + `archives/`)를 하나의 아카이브로 백업·복구해야 합니다. 복구 시에는 비어 있는 대상 `/data` 볼륨에 압축을 푼 뒤 소유권을 `1001:1001`로 맞추고, 백업 시점과 호환되는 앱 버전으로 기동해 `/health/ready`와 아카이브 목록·상세 페이지를 확인합니다.
