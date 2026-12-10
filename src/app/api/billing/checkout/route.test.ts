@@ -96,8 +96,8 @@ describe("GET /api/billing/checkout", () => {
       products: ["prod_month"],
       external_customer_id: "user-42",
       customer_email: "user42@example.test",
-      success_url: "https://archive.example.test/app/settings?checkout=success&checkout_id={CHECKOUT_ID}",
-      return_url: "https://archive.example.test/#pricing",
+      success_url: "https://archive.example.test/settings?checkout=success&checkout_id={CHECKOUT_ID}",
+      return_url: "https://archive.example.test/settings#billing",
     });
   });
 
@@ -122,8 +122,8 @@ describe("GET /api/billing/checkout", () => {
     expect(mocks.checkoutCreate).toHaveBeenCalledWith({
       products: ["prod_year"],
       external_customer_id: "user-99",
-      success_url: "https://archive.example.test/app/settings?checkout=success&checkout_id={CHECKOUT_ID}",
-      return_url: "https://archive.example.test/#pricing",
+      success_url: "https://archive.example.test/settings?checkout=success&checkout_id={CHECKOUT_ID}",
+      return_url: "https://archive.example.test/settings#billing",
     });
   });
 

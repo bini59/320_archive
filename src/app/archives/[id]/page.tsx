@@ -50,6 +50,7 @@ async function ArchiveContent({ params }: { params: Promise<{ id: string }> }) {
     : service.findPublicById(id);
   if (!archive) notFound();
   const admin = await isArchiveAdmin();
+  const isPro = ownerId ? service.getUserEntitlement(ownerId).plan === "pro" : false;
 
   const contentOwnerId = archive.visibility === "private" ? ownerId : undefined;
   const status = statusPresentation[archive.status];
@@ -83,7 +84,7 @@ async function ArchiveContent({ params }: { params: Promise<{ id: string }> }) {
       <div className="detail-layout">
         <div>
           {archive.status === "saved" && archive.snapshot ? (
-            <ArchiveViewer archiveId={archive.id} readableHtml={readableHtml} hasRendered={hasRendered} />
+            <ArchiveViewer archiveId={archive.id} readableHtml={readableHtml} hasRendered={hasRendered} isPro={isPro} />
           ) : archive.status === "failed" ? (
             <div className="card">
               <div className="card-body">

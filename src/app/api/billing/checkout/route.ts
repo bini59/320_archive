@@ -49,8 +49,8 @@ export async function GET(request: Request) {
       products: [productId],
       external_customer_id: identity.userId,
       ...(identity.email ? { customer_email: identity.email } : {}),
-      success_url: `${appOrigin}/app/settings?checkout=success&checkout_id={CHECKOUT_ID}`,
-      return_url: `${appOrigin}/#pricing`,
+      success_url: `${appOrigin}/settings?checkout=success&checkout_id={CHECKOUT_ID}`,
+      return_url: `${appOrigin}/settings#billing`,
     });
 
     return NextResponse.redirect(checkout.url, {

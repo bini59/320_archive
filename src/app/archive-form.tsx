@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { createArchiveAction, retryArchiveAction } from "./actions";
 import { initialArchiveFormState } from "./archive-form-state";
 import { FolderCreateModal } from "./folder-create-modal";
+import { BILLING_SETTINGS_HREF } from "@/lib/billing/presentation";
 
 type ArchiveFormProps = {
   folders: { id: string; name: string }[];
@@ -98,19 +99,26 @@ export function ArchiveForm({
         <p aria-live="polite" id="archive-url-error">
           {state.error ? <span className="error">{state.error}</span> : null}
         </p>
-        {state.errorKind ? <p className="dim text-xs" role="status">
-          {state.upgradeRequired
-            ? "플랜 한도에 도달했습니다. 기존 항목을 정리하거나 Pro 플랜으로 업그레이드하면 계속 이용할 수 있습니다."
-            : state.errorKind === "quota"
-              ? "저장 공간 한도 문제입니다."
-              : state.errorKind === "rate"
-                ? "요청 제한에 걸렸습니다."
-                : state.errorKind === "concurrency"
-                  ? "동시에 처리할 수 있는 요청 수를 초과했습니다."
-                  : state.errorKind === "permanent"
-                    ? "입력 또는 대상 페이지를 확인해야 합니다."
-                    : "일시적인 문제일 수 있습니다."}
-        </p> : null}
+        {state.errorKind ? (
+          state.upgradeRequired ? (
+            <div className="upgrade-callout" role="status">
+              <span>플랜 한도에 도달했습니다. 기존 항목을 정리하거나 Pro 플랜으로 업그레이드하면 계속 이용할 수 있습니다.</span>
+              <a className="btn btn-primary btn-sm" href={BILLING_SETTINGS_HREF}>Pro 업그레이드</a>
+            </div>
+          ) : (
+            <p className="dim text-xs" role="status">
+              {state.errorKind === "quota"
+                ? "저장 공간 한도 문제입니다."
+                : state.errorKind === "rate"
+                  ? "요청 제한에 걸렸습니다."
+                  : state.errorKind === "concurrency"
+                    ? "동시에 처리할 수 있는 요청 수를 초과했습니다."
+                    : state.errorKind === "permanent"
+                      ? "입력 또는 대상 페이지를 확인해야 합니다."
+                      : "일시적인 문제일 수 있습니다."}
+            </p>
+          )
+        ) : null}
         {state.archiveId && state.retryable ? (
           <div className="archive-action-row">
             <input name="archiveId" type="hidden" value={state.archiveId} />
@@ -119,6 +127,12 @@ export function ArchiveForm({
           </div>
         ) : null}
         {retryState.error ? <p aria-live="polite" className="error" role="status">{retryState.error}</p> : null}
+        {retryState.upgradeRequired ? (
+          <div className="upgrade-callout" role="status">
+            <span>플랜 한도에 도달했습니다. Pro 플랜으로 업그레이드하면 계속 이용할 수 있습니다.</span>
+            <a className="btn btn-primary btn-sm" href={BILLING_SETTINGS_HREF}>Pro 업그레이드</a>
+          </div>
+        ) : null}
       </div>
       <div className="field archive-form-tags">
         <label className="field-label" htmlFor="archive-tags">
