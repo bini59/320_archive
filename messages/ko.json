@@ -41,6 +41,7 @@
     "archives": "공개 탐색",
     "library": "내 보관함",
     "settings": "사이트 환경설정",
+    "admin": "관리자",
     "expandSidebar": "사이드바 펼치기",
     "collapseSidebar": "사이드바 접기"
   },
@@ -146,6 +147,7 @@
     "snapshot": "스냅숏",
     "library": "내 보관함",
     "settings": "사이트 환경설정",
+    "admin": "관리자",
     "archive": "아카이브"
   },
   "commandPalette": {

@@ -311,6 +311,8 @@ export class ArchiveService {
     return this.repository.runWebhookTransaction(eventId, eventType, work);
   }
   getUserUsage(ownerId: string): UserUsage { return this.repository.getUserUsage(ownerId); }
+  listUsersWithStats(query?: { q?: string }) { return this.repository.listUsersWithStats(query); }
+  getUserWithStats(userId: string) { return this.repository.getUserWithStats(userId); }
   getUserEntitlement(userId: string, now?: Date | number): UserEntitlement {
     const subscription = this.repository.getSubscription(userId);
     const plan = resolveEffectivePlan(subscription, now);

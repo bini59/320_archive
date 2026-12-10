@@ -41,6 +41,7 @@
     "archives": "Explore",
     "library": "My Library",
     "settings": "Settings",
+    "admin": "Admin",
     "expandSidebar": "Expand sidebar",
     "collapseSidebar": "Collapse sidebar"
   },
@@ -146,6 +147,7 @@
     "snapshot": "Snapshot",
     "library": "My Library",
     "settings": "Settings",
+    "admin": "Admin",
     "archive": "Archive"
   },
   "commandPalette": {

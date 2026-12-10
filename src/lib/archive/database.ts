@@ -1,6 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
-import { ARCHIVE_LIST_MAX_PAGE, ARCHIVE_LIST_PAGE_SIZE, ARCHIVE_SEARCH_MAX_TOKENS, ARCHIVE_SEARCH_QUERY_MAX_LENGTH, ARCHIVE_STATUSES, CAPTURE_FAILURE_MESSAGES, RETRYABLE_CAPTURE_FAILURE_CODES, type Archive, type ArchiveRepository, type ArchiveVisibility, type CaptureFailureCode, type Folder, type PublicArchiveItem, type PublicArchiveQuery, type Snapshot, type Tag, type User } from "./types";
+import { ARCHIVE_LIST_MAX_PAGE, ARCHIVE_LIST_PAGE_SIZE, ARCHIVE_SEARCH_MAX_TOKENS, ARCHIVE_SEARCH_QUERY_MAX_LENGTH, ARCHIVE_STATUSES, CAPTURE_FAILURE_MESSAGES, RETRYABLE_CAPTURE_FAILURE_CODES, type AdminUserRecord, type Archive, type ArchiveRepository, type ArchiveVisibility, type CaptureFailureCode, type Folder, type PublicArchiveItem, type PublicArchiveQuery, type Snapshot, type Tag, type User } from "./types";
 import { normalizeTagSlug } from "./tags";
 import { BILLING_INTERVALS, PLAN_IDS, SUBSCRIPTION_STATUSES, type BillingInterval, type PlanId, type Subscription, type SubscriptionStatus, type UpsertSubscriptionInput, type UserUsage } from "../billing/plans";
 type Row = Record<string, unknown>;
@@ -253,6 +253,111 @@ export class SqliteArchiveRepository implements ArchiveRepository {
       storedBytes: Number(row.stored_bytes ?? 0),
       folderCount: Number(row.folder_count ?? 0),
     };
+  }
+
+  private mapAdminUserRecord(row: Row): AdminUserRecord {
+    const user: User = {
+      id: String(row.id),
+      email: str(row.email),
+      name: str(row.name),
+      avatarUrl: str(row.avatar_url),
+      status: String(row.status) as User["status"],
+      membershipRole: str(row.membership_role),
+      membershipStatus: str(row.membership_status),
+      createdAt: String(row.created_at),
+      updatedAt: String(row.updated_at),
+    };
+    const sub: Subscription | null = row.sub_user_id
+      ? subscription({
+          user_id: row.sub_user_id,
+          plan: row.sub_plan,
+          billing_interval: row.sub_billing_interval,
+          status: row.sub_status,
+          polar_customer_id: row.sub_polar_customer_id,
+          polar_subscription_id: row.sub_polar_subscription_id,
+          polar_product_id: row.sub_polar_product_id,
+          current_period_end: row.sub_current_period_end,
+          cancel_at_period_end: row.sub_cancel_at_period_end,
+          updated_at: row.sub_updated_at,
+        })
+      : null;
+    return {
+      user,
+      subscription: sub,
+      archiveCount: Number(row.archive_count ?? 0),
+      storedBytes: Number(row.stored_bytes ?? 0),
+      folderCount: Number(row.folder_count ?? 0),
+    };
+  }
+
+  private adminUserSelectSql(): string {
+    return `
+      SELECT
+        u.id,
+        u.email,
+        u.name,
+        u.avatar_url,
+        u.status,
+        u.membership_role,
+        u.membership_status,
+        u.created_at,
+        u.updated_at,
+        s.user_id AS sub_user_id,
+        s.plan AS sub_plan,
+        s.billing_interval AS sub_billing_interval,
+        s.status AS sub_status,
+        s.polar_customer_id AS sub_polar_customer_id,
+        s.polar_subscription_id AS sub_polar_subscription_id,
+        s.polar_product_id AS sub_polar_product_id,
+        s.current_period_end AS sub_current_period_end,
+        s.cancel_at_period_end AS sub_cancel_at_period_end,
+        s.updated_at AS sub_updated_at,
+        COALESCE(a.archive_count, 0) AS archive_count,
+        COALESCE(a.stored_bytes, 0) AS stored_bytes,
+        COALESCE(f.folder_count, 0) AS folder_count
+      FROM users u
+      LEFT JOIN subscriptions s ON s.user_id = u.id
+      LEFT JOIN (
+        SELECT owner_id, COUNT(*) AS archive_count, COALESCE(SUM(stored_bytes), 0) AS stored_bytes
+        FROM archives
+        WHERE status != 'failed'
+        GROUP BY owner_id
+      ) a ON a.owner_id = u.id
+      LEFT JOIN (
+        SELECT owner_id, COUNT(*) AS folder_count
+        FROM folders
+        GROUP BY owner_id
+      ) f ON f.owner_id = u.id
+    `;
+  }
+
+  listUsersWithStats(query: { q?: string } = {}): AdminUserRecord[] {
+    const trimmed = query.q?.trim().toLowerCase() ?? "";
+    if (trimmed) {
+      const escaped = trimmed.replaceAll("\\", "\\\\").replaceAll("%", "\\%").replaceAll("_", "\\_");
+      const pattern = `%${escaped}%`;
+      const rows = (this.database.prepare(`
+        ${this.adminUserSelectSql()}
+        WHERE LOWER(COALESCE(u.email, '')) LIKE ? ESCAPE '\\'
+           OR LOWER(COALESCE(u.name, '')) LIKE ? ESCAPE '\\'
+           OR LOWER(u.id) LIKE ? ESCAPE '\\'
+        ORDER BY u.created_at DESC, u.id DESC
+      `) as any).all(pattern, pattern, pattern) as Iterable<Row>;
+      return Array.from(rows, (row) => this.mapAdminUserRecord(row));
+    }
+    const rows = (this.database.prepare(`
+      ${this.adminUserSelectSql()}
+      ORDER BY u.created_at DESC, u.id DESC
+    `) as any).all() as Iterable<Row>;
+    return Array.from(rows, (row) => this.mapAdminUserRecord(row));
+  }
+
+  getUserWithStats(userId: string): AdminUserRecord | null {
+    const row = this.database.prepare(`
+      ${this.adminUserSelectSql()}
+      WHERE u.id = ?
+    `).get(userId) as Row | undefined;
+    return row ? this.mapAdminUserRecord(row) : null;
   }
 
   close() { this.database.close(); }

@@ -41,6 +41,7 @@
     "archives": "公開アーカイブ",
     "library": "マイライブラリ",
     "settings": "設定",
+    "admin": "管理",
     "expandSidebar": "サイドバーを展開",
     "collapseSidebar": "サイドバーを折りたたむ"
   },
@@ -146,6 +147,7 @@
     "snapshot": "スナップショット",
     "library": "マイライブラリ",
     "settings": "設定",
+    "admin": "管理",
     "archive": "アーカイブ"
   },
   "commandPalette": {

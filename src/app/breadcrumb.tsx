@@ -23,6 +23,7 @@ export function Breadcrumb({ folders = [] }: { folders?: BreadcrumbFolder[] }) {
   function currentLabel(): string {
     if (normalized === "/app" || normalized.startsWith("/app/") || normalized === "/") return t("register");
     if (normalized === "/settings" || normalized.startsWith("/settings/")) return t("settings");
+    if (normalized === "/admin" || normalized.startsWith("/admin/")) return t("admin");
     if (normalized === "/archives") return t("archives");
     if (archiveDetail) return t("snapshot");
     if (normalized === "/library") return t("library");

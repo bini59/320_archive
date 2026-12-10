@@ -41,6 +41,7 @@
     "archives": "公开探索",
     "library": "我的收藏",
     "settings": "站点设置",
+    "admin": "管理",
     "expandSidebar": "展开侧边栏",
     "collapseSidebar": "收起侧边栏"
   },
@@ -146,6 +147,7 @@
     "snapshot": "快照",
     "library": "我的收藏",
     "settings": "站点设置",
+    "admin": "管理",
     "archive": "归档"
   },
   "commandPalette": {

@@ -16,6 +16,7 @@ describe("activeNavId", () => {
     expect(activeNavId("/library/abc/items")).toBe("folder:abc");
     expect(activeNavId("/settings")).toBe("settings");
     expect(activeNavId("/settings/preferences")).toBe("settings");
-    expect(activeNavId("/admin")).toBe("");
+    expect(activeNavId("/admin")).toBe("admin");
+    expect(activeNavId("/admin/users")).toBe("admin");
   });
 });
