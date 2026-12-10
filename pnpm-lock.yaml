@@ -171,8 +171,8 @@ importers:
   .:
     dependencies:
       '@bini59/design':
-        specifier: github:bini59/324_bini59_design#v0.3.0
-        version: https://codeload.github.com/bini59/324_bini59_design/tar.gz/3f9da87d4ee0774c9edde75e0c7ead91ed810417(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+        specifier: github:bini59/324_bini59_design#v0.3.1
+        version: https://codeload.github.com/bini59/324_bini59_design/tar.gz/425b37f81968c5a8dfa0d402c45386921882049f(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       next:
         specifier: 16.3.8
         version: 16.3.8(@babel/core@7.29.7(supports-color@7.2.0))(@playwright/test@1.62.1)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
@@ -299,9 +299,9 @@ packages:
     resolution: {integrity: sha512-Vj1jF3cPfxg7OAfoI7QnVKLoILlm2JF9pnVHrX8qx7AHMiYWT+NDAA7jChlNgRS4WTLc/fD1lXLmPixluj+3Gg==}
     engines: {node: '>=6.9.0'}
 
-  '@bini59/design@https://codeload.github.com/bini59/324_bini59_design/tar.gz/3f9da87d4ee0774c9edde75e0c7ead91ed810417':
-    resolution: {gitHosted: true, tarball: https://codeload.github.com/bini59/324_bini59_design/tar.gz/3f9da87d4ee0774c9edde75e0c7ead91ed810417}
-    version: 0.3.0
+  '@bini59/design@https://codeload.github.com/bini59/324_bini59_design/tar.gz/425b37f81968c5a8dfa0d402c45386921882049f':
+    resolution: {gitHosted: true, integrity: sha512-Xui23r66EeruyJcnzJsHR7cVSAfuVSfFsM2mAEXMCVb9P3bqlMYiMKoZD/QmaT33deiV4+vAnzj1jpm71ctjbg==, tarball: https://codeload.github.com/bini59/324_bini59_design/tar.gz/425b37f81968c5a8dfa0d402c45386921882049f}
+    version: 0.3.1
     peerDependencies:
       react: ^18 || ^19
       react-dom: ^18 || ^19
@@ -3092,7 +3092,7 @@ snapshots:
       '@babel/helper-string-parser': 7.29.7
       '@babel/helper-validator-identifier': 7.29.7
 
-  '@bini59/design@https://codeload.github.com/bini59/324_bini59_design/tar.gz/3f9da87d4ee0774c9edde75e0c7ead91ed810417(react-dom@19.2.4(react@19.2.4))(react@19.2.4)':
+  '@bini59/design@https://codeload.github.com/bini59/324_bini59_design/tar.gz/425b37f81968c5a8dfa0d402c45386921882049f(react-dom@19.2.4(react@19.2.4))(react@19.2.4)':
     dependencies:
       react: 19.2.4
       react-dom: 19.2.4(react@19.2.4)

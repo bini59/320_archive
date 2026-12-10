@@ -1,17 +1,20 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { ThemeToggle } from "@/app/theme-toggle";
 import { useViewPreference } from "@/app/use-preferences";
+import { LanguageSwitcher } from "@/components/language-switcher";
 import type { ViewPreference } from "@/lib/preferences";
 
-const VIEWS: Array<{ value: ViewPreference; label: string }> = [
-  { value: "rendered", label: "렌더링 결과" },
-  { value: "readable", label: "읽기" },
-  { value: "original", label: "원문" },
+const VIEWS: Array<{ value: ViewPreference; key: "viewRendered" | "viewReadable" | "viewOriginal" }> = [
+  { value: "rendered", key: "viewRendered" },
+  { value: "readable", key: "viewReadable" },
+  { value: "original", key: "viewOriginal" },
 ];
 
 export default function SettingsPage() {
+  const t = useTranslations("settings");
   const { preference, ready, setPreference } = useViewPreference();
   const [saved, setSaved] = useState(false);
   useEffect(() => {
@@ -25,25 +28,33 @@ export default function SettingsPage() {
     <div className="page">
       <div className="page-head">
         <div>
-          <h1>사이트 환경설정</h1>
-          <p>이 브라우저에 표시 방식과 기본 열람 화면을 저장합니다.</p>
+          <h1>{t("title")}</h1>
+          <p>{t("subtitle")}</p>
         </div>
       </div>
 
       <div className="card" style={{ maxWidth: 720 }}>
-        <div className="card-head">테마</div>
+        <div className="card-head">{t("themeTitle")}</div>
         <div className="card-body">
-          <p className="dim text-xs" style={{ marginBottom: 9 }}>시스템 설정을 따르거나 직접 선택합니다.</p>
+          <p className="dim text-xs" style={{ marginBottom: 9 }}>{t("themeDescription")}</p>
           <div style={{ maxWidth: 200 }}><ThemeToggle /></div>
         </div>
       </div>
 
       <div className="card" style={{ maxWidth: 720 }}>
-        <div className="card-head">기본 열람 화면</div>
+        <div className="card-head">{t("languageTitle")}</div>
+        <div className="card-body">
+          <p className="dim text-xs" style={{ marginBottom: 9 }}>{t("languageDescription")}</p>
+          <div style={{ maxWidth: 200 }}><LanguageSwitcher compact /></div>
+        </div>
+      </div>
+
+      <div className="card" style={{ maxWidth: 720 }}>
+        <div className="card-head">{t("defaultViewTitle")}</div>
         <div className="card-body">
           <fieldset disabled={!ready} style={{ padding: 0, margin: 0, border: 0 }}>
             <legend className="dim text-xs" style={{ marginBottom: 9, padding: 0 }}>
-              아카이브 상세 화면을 열 때 먼저 표시할 화면입니다.
+              {t("defaultViewDescription")}
             </legend>
             <div className="view-options">
               {VIEWS.map((view) => (
@@ -55,7 +66,7 @@ export default function SettingsPage() {
                     type="radio"
                     value={view.value}
                   />
-                  <span>{view.label}</span>
+                  <span>{t(view.key)}</span>
                 </label>
               ))}
             </div>
@@ -63,7 +74,7 @@ export default function SettingsPage() {
         </div>
       </div>
 
-      {saved ? <p aria-live="polite" className="toast">저장되었습니다.</p> : null}
+      {saved ? <p aria-live="polite" className="toast">{t("savedToast")}</p> : null}
     </div>
   );
 }

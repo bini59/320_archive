@@ -14,7 +14,7 @@
     "setup:auth": "sh scripts/setup-auth.sh"
   },
   "dependencies": {
-    "@bini59/design": "github:bini59/324_bini59_design#v0.3.0",
+    "@bini59/design": "github:bini59/324_bini59_design#v0.3.1",
     "next": "16.3.8",
     "next-intl": "^4.17.1",
     "playwright": "1.62.1",

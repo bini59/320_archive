@@ -213,10 +213,10 @@ kbd {
 .view-option input { accent-color: var(--accent); }
 
 /* language switcher & public site shell */
-.sidebar-controls { display: grid; gap: 8px; }
+.sidebar-controls { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
 .lang-switcher { display: inline-flex; align-items: center; }
 .lang-switcher-compact { width: 100%; }
-.lang-select { height: 30px; min-width: 104px; padding: 0 8px; font-size: 12.5px; cursor: pointer; }
+.lang-select { height: 32px; min-width: 104px; padding: 0 10px; border-radius: 9px; font-size: 12.5px; cursor: pointer; }
 .site-shell { min-height: 100%; display: flex; flex-direction: column; background: var(--bg); color: var(--fg); }
 .site-main { flex: 1; width: 100%; }
 details > summary::-webkit-details-marker { display: none; }
@@ -237,6 +237,10 @@ details > summary::-webkit-details-marker { display: none; }
   .folder-picker-row { align-items: stretch; flex-direction: column; }
   .archive-viewer .card-head { padding: 8px; }
   .archive-tabs button { min-height: 44px; padding: 6px 4px; line-height: 1.25; }
+}
+@media (max-width: 480px) {
+  .cmdk-btn { padding: 0 9px; }
+  .cmdk-label { display: none; }
 }
 @media (max-width: 45rem) {
   .archive-form-url-row { grid-template-columns: minmax(0, 1fr); }

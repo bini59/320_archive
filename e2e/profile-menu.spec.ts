@@ -48,10 +48,10 @@ test.describe("profile menu", () => {
 
   test("reaches site preferences from the sidebar", async ({ page }) => {
     await page.goto("/app");
-    await page.getByRole("complementary").getByRole("link", { name: "사이트 환경설정" }).click();
+    await page.getByRole("complementary").getByRole("link", { name: "Settings" }).click();
 
     await expect(page).toHaveURL(/\/settings$/);
-    await expect(page.getByRole("heading", { name: "사이트 환경설정" })).toBeVisible();
-    await expect(page.getByRole("complementary").getByRole("link", { name: "사이트 환경설정" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+    await expect(page.getByRole("complementary").getByRole("link", { name: "Settings" })).toHaveAttribute("aria-current", "page");
   });
 });
