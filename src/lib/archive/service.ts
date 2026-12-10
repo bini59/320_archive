@@ -386,7 +386,13 @@ export function getArchiveService() {
     if (process.env.ARCHIVE_E2E_PLAN !== "free") {
       defaultService.syncUser({ userId: "e2e", email: null, name: "E2E", avatarUrl: null, membership: { role: "member", status: "active" } });
       if (!defaultService.getSubscription("e2e")) {
-        defaultService.upsertSubscription({ userId: "e2e", plan: "pro", status: "active" });
+        defaultService.upsertSubscription({
+          userId: "e2e",
+          plan: "pro",
+          status: "active",
+          polarCustomerId: "cus_e2e_default",
+          polarSubscriptionId: "sub_e2e_default",
+        });
       }
     }
   }
