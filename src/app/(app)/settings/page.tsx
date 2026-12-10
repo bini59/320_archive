@@ -1,28 +1,55 @@
-"use client";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { getTranslations } from "next-intl/server";
+import { requireAuthenticatedSession } from "@/lib/auth";
+import { getArchiveService } from "@/lib/archive/service";
+import { toClientBillingState } from "@/lib/billing/presentation";
+import { SkeletonBlock } from "@/app/skeletons";
+import { BillingDashboard } from "./billing-dashboard";
+import { SettingsPreferences } from "./settings-preferences";
 
-import { useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
-import { ThemeToggle } from "@/app/theme-toggle";
-import { useViewPreference } from "@/app/use-preferences";
-import { LanguageSwitcher } from "@/components/language-switcher";
-import type { ViewPreference } from "@/lib/preferences";
+async function BillingSection({
+  searchParams,
+}: {
+  searchParams: Promise<{ checkout?: string; checkout_id?: string }>;
+}) {
+  await connection();
+  const [identity, resolvedParams] = await Promise.all([
+    requireAuthenticatedSession("/settings"),
+    searchParams,
+  ]);
+  const entitlement = getArchiveService().getUserEntitlement(identity.userId);
+  const checkoutSuccess = resolvedParams.checkout === "success";
 
-const VIEWS: Array<{ value: ViewPreference; key: "viewRendered" | "viewReadable" | "viewOriginal" }> = [
-  { value: "rendered", key: "viewRendered" },
-  { value: "readable", key: "viewReadable" },
-  { value: "original", key: "viewOriginal" },
-];
+  return (
+    <BillingDashboard
+      checkoutSuccess={checkoutSuccess}
+      initial={toClientBillingState(entitlement)}
+    />
+  );
+}
 
-export default function SettingsPage() {
-  const t = useTranslations("settings");
-  const { preference, ready, setPreference } = useViewPreference();
-  const [saved, setSaved] = useState(false);
-  useEffect(() => {
-    if (saved) {
-      const timer = setTimeout(() => setSaved(false), 1800);
-      return () => clearTimeout(timer);
-    }
-  }, [saved]);
+function BillingSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="구독 및 사용량" className="card" style={{ maxWidth: 720 }}>
+      <p className="sr-only" role="status">구독 및 사용량 정보를 불러오는 중입니다.</p>
+      <div className="card-head">
+        <SkeletonBlock className="skeleton-label" />
+      </div>
+      <div className="card-body">
+        <SkeletonBlock className="skeleton-text" />
+        <SkeletonBlock className="skeleton-text skeleton-text-short" />
+      </div>
+    </div>
+  );
+}
+
+export default async function SettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ checkout?: string; checkout_id?: string }>;
+}) {
+  const t = await getTranslations("settings");
 
   return (
     <div className="page">
@@ -33,48 +60,13 @@ export default function SettingsPage() {
         </div>
       </div>
 
-      <div className="card" style={{ maxWidth: 720 }}>
-        <div className="card-head">{t("themeTitle")}</div>
-        <div className="card-body">
-          <p className="dim text-xs" style={{ marginBottom: 9 }}>{t("themeDescription")}</p>
-          <div style={{ maxWidth: 200 }}><ThemeToggle /></div>
-        </div>
-      </div>
+      <Suspense fallback={<BillingSkeleton />}>
+        <BillingSection searchParams={searchParams} />
+      </Suspense>
 
-      <div className="card" style={{ maxWidth: 720 }}>
-        <div className="card-head">{t("languageTitle")}</div>
-        <div className="card-body">
-          <p className="dim text-xs" style={{ marginBottom: 9 }}>{t("languageDescription")}</p>
-          <div style={{ maxWidth: 200 }}><LanguageSwitcher compact /></div>
-        </div>
+      <div className="settings-preferences-group">
+        <SettingsPreferences />
       </div>
-
-      <div className="card" style={{ maxWidth: 720 }}>
-        <div className="card-head">{t("defaultViewTitle")}</div>
-        <div className="card-body">
-          <fieldset disabled={!ready} style={{ padding: 0, margin: 0, border: 0 }}>
-            <legend className="dim text-xs" style={{ marginBottom: 9, padding: 0 }}>
-              {t("defaultViewDescription")}
-            </legend>
-            <div className="view-options">
-              {VIEWS.map((view) => (
-                <label className={`view-option${preference === view.value ? " view-option-active" : ""}`} key={view.value}>
-                  <input
-                    checked={preference === view.value}
-                    name="default-view"
-                    onChange={() => { setPreference(view.value); setSaved(true); }}
-                    type="radio"
-                    value={view.value}
-                  />
-                  <span>{t(view.key)}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        </div>
-      </div>
-
-      {saved ? <p aria-live="polite" className="toast">{t("savedToast")}</p> : null}
     </div>
   );
 }

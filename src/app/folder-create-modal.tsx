@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { BILLING_SETTINGS_HREF } from "@/lib/billing/presentation";
 import { ApiError, useCreateFolderMutation } from "@/lib/query";
 import { validateFolderName } from "./folder-form-state";
 
@@ -16,6 +17,7 @@ export function FolderCreateModal({ open, onClose, onCreated }: FolderCreateModa
   const createFolder = useCreateFolderMutation();
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [upgradeRequired, setUpgradeRequired] = useState(false);
   const dialogRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
@@ -30,7 +32,7 @@ export function FolderCreateModal({ open, onClose, onCreated }: FolderCreateModa
       return;
     }
     if (event.key !== "Tab" || !dialogRef.current) return;
-    const focusable = Array.from(dialogRef.current.querySelectorAll<HTMLElement>("button, input:not([type=hidden])"));
+    const focusable = Array.from(dialogRef.current.querySelectorAll<HTMLElement>("button, input:not([type=hidden]), a[href]"));
     if (!focusable.length) return;
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
@@ -48,9 +50,11 @@ export function FolderCreateModal({ open, onClose, onCreated }: FolderCreateModa
     const validationError = validateFolderName(name);
     if (validationError) {
       setError(validationError);
+      setUpgradeRequired(false);
       return;
     }
     setError(null);
+    setUpgradeRequired(false);
     try {
       const folder = await createFolder.mutateAsync(name.trim());
       setName("");
@@ -59,6 +63,7 @@ export function FolderCreateModal({ open, onClose, onCreated }: FolderCreateModa
     } catch (caught) {
       if (caught instanceof ApiError) {
         setError(caught.message);
+        setUpgradeRequired(Boolean(caught.details?.upgradeRequired));
       } else {
         setError("폴더를 만들지 못했습니다. 잠시 후 다시 시도해 주세요.");
       }
@@ -105,6 +110,12 @@ export function FolderCreateModal({ open, onClose, onCreated }: FolderCreateModa
           />
         </label>
         <p aria-live="polite" className="folder-modal-error" id="new-folder-error">{error}</p>
+        {upgradeRequired ? (
+          <div className="upgrade-callout" role="status">
+            <span>Pro 플랜으로 업그레이드하면 폴더를 무제한으로 만들 수 있습니다.</span>
+            <a className="btn btn-primary btn-sm" href={BILLING_SETTINGS_HREF}>Pro 업그레이드</a>
+          </div>
+        ) : null}
         <div className="folder-modal-actions">
           <button className="btn btn-ghost" onClick={onClose} type="button">{t("cancel")}</button>
           <button className="btn btn-primary" disabled={createFolder.isPending} type="submit">

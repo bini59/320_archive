@@ -9,6 +9,7 @@ import { useUiStore } from "@/stores";
 import { createArchiveAction, retryArchiveAction } from "./actions";
 import { initialArchiveFormState, type ArchiveFormState } from "./archive-form-state";
 import { FolderCreateModal } from "./folder-create-modal";
+import { BILLING_SETTINGS_HREF } from "@/lib/billing/presentation";
 
 type ArchiveFormProps = {
   folders: Folder[];
@@ -208,17 +209,24 @@ export function ArchiveForm({
             {state.error ? <span className="error">{state.error}</span> : null}
           </p>
           {state.errorKind ? (
-            <p className="dim text-xs" role="status">
-              {state.errorKind === "quota"
-                ? t("errorQuota")
-                : state.errorKind === "rate"
-                  ? t("errorRate")
-                  : state.errorKind === "concurrency"
-                    ? t("errorConcurrency")
-                    : state.errorKind === "permanent"
-                      ? t("errorPermanent")
-                      : t("errorTransient")}
-            </p>
+            state.upgradeRequired ? (
+              <div className="upgrade-callout" role="status">
+                <span>플랜 한도에 도달했습니다. 기존 항목을 정리하거나 Pro 플랜으로 업그레이드하면 계속 이용할 수 있습니다.</span>
+                <a className="btn btn-primary btn-sm" href={BILLING_SETTINGS_HREF}>Pro 업그레이드</a>
+              </div>
+            ) : (
+              <p className="dim text-xs" role="status">
+                {state.errorKind === "quota"
+                  ? t("errorQuota")
+                  : state.errorKind === "rate"
+                    ? t("errorRate")
+                    : state.errorKind === "concurrency"
+                      ? t("errorConcurrency")
+                      : state.errorKind === "permanent"
+                        ? t("errorPermanent")
+                        : t("errorTransient")}
+              </p>
+            )
           ) : null}
           {state.archiveId && state.retryable ? (
             <div className="archive-action-row">
@@ -230,6 +238,12 @@ export function ArchiveForm({
             </div>
           ) : null}
           {retryState.error ? <p aria-live="polite" className="error" role="status">{retryState.error}</p> : null}
+          {retryState.upgradeRequired ? (
+            <div className="upgrade-callout" role="status">
+              <span>플랜 한도에 도달했습니다. Pro 플랜으로 업그레이드하면 계속 이용할 수 있습니다.</span>
+              <a className="btn btn-primary btn-sm" href={BILLING_SETTINGS_HREF}>Pro 업그레이드</a>
+            </div>
+          ) : null}
         </div>
         <div className="field archive-form-tags">
           <label className="field-label" htmlFor="archive-tags">

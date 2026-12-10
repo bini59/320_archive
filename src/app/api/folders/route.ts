@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { folderErrorForAction, validateFolderName } from "@/app/folder-form-state";
 import { getArchiveService } from "@/lib/archive/service";
+import { PlanLimitError } from "@/lib/archive/types";
 import { requireApiSession } from "../_auth";
 
 export async function GET() {
@@ -32,6 +33,12 @@ export async function POST(request: Request) {
     const folder = getArchiveService().createFolder(auth.identity.userId, (rawName as string).trim());
     return NextResponse.json({ folder }, { status: 201 });
   } catch (error) {
+    if (error instanceof PlanLimitError) {
+      return NextResponse.json(
+        { error: error.message, code: error.code, upgradeRequired: error.upgradeRequired },
+        { status: 403 },
+      );
+    }
     const message = folderErrorForAction(error);
     const isDuplicate = error instanceof Error && error.message.includes("UNIQUE");
     return NextResponse.json({ error: message, code: isDuplicate ? "duplicate" : "create_failed" }, { status: isDuplicate ? 409 : 500 });

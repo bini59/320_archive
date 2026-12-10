@@ -1,4 +1,9 @@
-import { isRetryableCaptureFailure, type CaptureFailureCode } from "@/lib/archive/types";
+import {
+  isRetryableCaptureFailure,
+  PLAN_LIMIT_MESSAGES,
+  type CaptureFailureCode,
+  type PlanLimitCode,
+} from "@/lib/archive/types";
 
 export type ArchiveFormErrorKind = "validation" | "retryable" | "permanent" | "rate" | "quota" | "concurrency";
 export interface ArchiveFormContext {
@@ -14,6 +19,8 @@ export interface ArchiveFormState {
   folderError?: string | null;
   tagError?: string | null;
   failureCode?: CaptureFailureCode | null;
+  limitCode?: PlanLimitCode | null;
+  upgradeRequired?: boolean;
   errorKind?: ArchiveFormErrorKind;
   retryable?: boolean;
   archiveId?: string;
@@ -68,4 +75,20 @@ export function isRetryableFormFailure(code: CaptureFailureCode | null): boolean
 
 export function formErrorForInvalidTags(message = "태그 형식이 올바르지 않습니다."): ArchiveFormState {
   return { error: null, tagError: message };
+}
+
+export function formErrorForPlanLimit(
+  code: PlanLimitCode,
+  message: string = PLAN_LIMIT_MESSAGES[code],
+  upgradeRequired = true,
+): ArchiveFormState {
+  return {
+    error: message,
+    folderError: null,
+    tagError: null,
+    limitCode: code,
+    upgradeRequired,
+    errorKind: "quota",
+    retryable: false,
+  };
 }

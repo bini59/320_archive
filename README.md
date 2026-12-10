@@ -91,6 +91,60 @@ pnpm setup:auth
 
 기본 등록 origin은 `https://archive.bini59.dev`이며, 다른 환경에서는 `ARCHIVE_ORIGIN`, `AUTH_ROOT`, `AUTH_COMPOSE_FILE`, `PRODUCTION_ENV_FILE`로 변경할 수 있습니다. production env는 k3s Secret `archive/env`에 있습니다. 로컬 E2E 테스트만 `ARCHIVE_E2E=1`로 인증을 격리해 우회합니다.
 
+## Billing (Polar)
+
+유료 플랜(Pro) 결제·구독 관리에는 [Polar](https://polar.sh)를 사용합니다. 설정 페이지(`/settings#billing`)에서 현재 플랜과 사용량(아카이브 수, 저장 용량, 폴더 수)을 확인할 수 있으며, 결제(`/api/billing/checkout`), 고객 포털(`/api/billing/portal`), 웹훅(`/api/webhooks/polar`)은 아래 환경변수가 모두 설정되어 있을 때 동작합니다(미설정 시 `503` 반환).
+
+| 환경 변수 | 기본값 | 설명 |
+| --- | --- | --- |
+| `POLAR_ACCESS_TOKEN` | (필수) | Polar Organization Access Token |
+| `POLAR_WEBHOOK_SECRET` | (필수) | Polar Webhook 서명 검증 시크릿(`whsec_...`, Standard Webhooks HMAC-SHA256) |
+| `POLAR_ENVIRONMENT` | `sandbox` | Polar API 환경 (`sandbox` 또는 `production`) |
+| `POLAR_PRO_MONTHLY_PRODUCT_ID` | (필수) | 월간 Pro 구독 상품의 Polar Product ID |
+| `POLAR_PRO_YEARLY_PRODUCT_ID` | (필수) | 연간 Pro 구독 상품의 Polar Product ID |
+
+### Sandbox 로컬 테스트
+
+1. [Polar Sandbox](https://sandbox.polar.sh)에서 조직과 월간·연간 Pro 상품을 만들고 Organization Access Token과 각 Product ID를 발급받습니다.
+2. 로컬 개발 서버로 웹훅을 전달할 터널(예: `cloudflared tunnel --url http://localhost:3000`)을 열고, Polar Sandbox Webhook 엔드포인트에 `<tunnel-url>/api/webhooks/polar`를 등록해 `POLAR_WEBHOOK_SECRET`을 발급받습니다. 구독 이벤트는 `subscription.created`, `subscription.updated`, `subscription.active`, `subscription.canceled`, `subscription.revoked`, `order.paid`를 선택합니다.
+3. `.env.local`에 Polar 환경변수(`POLAR_ENVIRONMENT=sandbox`)와 `APP_ORIGIN`을 설정하고 `pnpm dev`를 실행합니다.
+
+```bash
+POLAR_ACCESS_TOKEN=polar_oat_...
+POLAR_WEBHOOK_SECRET=whsec_...
+POLAR_ENVIRONMENT=sandbox
+POLAR_PRO_MONTHLY_PRODUCT_ID=...
+POLAR_PRO_YEARLY_PRODUCT_ID=...
+```
+
+외부 Sandbox 없이 결제 웹훅 서명 검증, 플랜 승급·강등, Free 쿼터 차단을 회귀 검증하려면 Playwright E2E를 실행합니다.
+
+```bash
+pnpm test:e2e e2e/billing.spec.ts
+```
+
+### k3s Secret (`archive/env`) 반영 가이드
+
+운영 환경의 Polar 환경변수는 Oracle k3s 클러스터 `archive` namespace의 Secret `archive/env`에 주입합니다. 운영 Polar 대시보드(`https://polar.sh`)의 Webhook URL은 `https://archive.bini59.dev/api/webhooks/polar`로 등록합니다.
+
+기존 인증·앱 환경변수를 유지한 채 `archive/env`에 Polar 변수를 추가·갱신한 뒤 Deployment를 재시작합니다.
+
+```bash
+kubectl -n archive patch secret env --type merge -p '{
+  "stringData": {
+    "POLAR_ACCESS_TOKEN": "<production-access-token>",
+    "POLAR_WEBHOOK_SECRET": "<production-webhook-secret>",
+    "POLAR_ENVIRONMENT": "production",
+    "POLAR_PRO_MONTHLY_PRODUCT_ID": "<monthly-product-id>",
+    "POLAR_PRO_YEARLY_PRODUCT_ID": "<yearly-product-id>"
+  }
+}'
+kubectl -n archive rollout restart deployment/archive
+kubectl -n archive rollout status deployment/archive
+```
+
+롤아웃 완료 후 `/health/ready` 응답과 `/settings#billing`에서 결제·구독 관리 링크가 정상 동작하는지 확인합니다.
+
 ## Deployment
 
 운영 환경은 Oracle k3s 클러스터의 `archive` namespace(Deployment `archive`, RWO PVC `data`를 `/data`에 마운트)에서 실행되며, GitOps 저장소 `bini59/homelab`(`apps/archive`)의 Flux가 배포를 관리합니다.

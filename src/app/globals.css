@@ -221,6 +221,40 @@ kbd {
 .site-main { flex: 1; width: 100%; }
 details > summary::-webkit-details-marker { display: none; }
 
+/* billing & upgrade */
+.settings-preferences-group { margin-top: 12px; }
+.billing-section { max-width: 720px; }
+.billing-card-head { justify-content: space-between; }
+.billing-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.billing-body { display: grid; gap: 16px; }
+.billing-status-title { font-size: 14px; font-weight: 500; color: var(--fg); }
+.billing-usage-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.usage-meter { display: grid; gap: 7px; padding: 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--bg); min-width: 0; }
+.usage-meter-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
+.usage-meter-label { color: var(--fg-2); font-size: 12px; }
+.usage-meter-value { color: var(--fg); font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+.usage-bar { width: 100%; height: 6px; overflow: hidden; border-radius: 999px; background: var(--panel-2); }
+.usage-fill { height: 100%; border-radius: 999px; background: var(--accent); transition: width .2s ease; }
+.usage-fill-warn { background: #d97706; }
+.usage-fill-danger { background: var(--danger); }
+.billing-portal-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.billing-upgrade-box { display: grid; gap: 14px; padding: 14px; border: 1px solid var(--border-strong); border-radius: 9px; background: var(--bg); }
+.billing-upgrade-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.billing-upgrade-title { font-size: 14px; font-weight: 600; color: var(--fg); }
+.billing-interval-seg { flex: none; }
+.billing-interval-seg button { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 11px; }
+.billing-discount-tag { padding: 1px 6px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 10.5px; font-weight: 500; }
+.billing-upgrade-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+.billing-price { display: flex; align-items: baseline; gap: 6px; }
+.billing-price-amount { font-size: 22px; font-weight: 600; letter-spacing: -.02em; color: var(--fg); }
+.checkout-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; padding: 12px 14px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--panel); font-size: 13px; }
+.checkout-banner-success { border-color: var(--accent); background: var(--accent-soft); }
+.checkout-banner-pending { border-color: var(--border-strong); background: var(--panel-2); }
+.checkout-banner-content { min-width: 0; flex: 1; }
+.checkout-banner-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.upgrade-callout { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--accent-soft); font-size: 12.5px; color: var(--fg); }
+.upgrade-callout-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+
 @keyframes popIn { from { opacity: 0; transform: translateY(-6px) scale(.99); } to { opacity: 1; transform: none; } }
 
 @media (max-width: 900px) {
@@ -234,6 +268,9 @@ details > summary::-webkit-details-marker { display: none; }
   .cmdk-btn { min-width: auto; flex: none; white-space: nowrap; }
   .cmdk-btn kbd { display: none; }
   .view-options { grid-template-columns: minmax(0, 1fr); }
+  .billing-usage-grid { grid-template-columns: minmax(0, 1fr); }
+  .billing-upgrade-foot .btn { width: 100%; }
+  .billing-portal-row .btn { width: 100%; }
   .folder-picker-row { align-items: stretch; flex-direction: column; }
   .archive-viewer .card-head { padding: 8px; }
   .archive-tabs button { min-height: 44px; padding: 6px 4px; line-height: 1.25; }

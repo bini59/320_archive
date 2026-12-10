@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { parseArchiveSearchParams } from "@/app/(app)/archives/query";
 import { captureFailurePresentation, formErrorForCaptureFailure } from "@/app/archive-form-state";
 import { getArchiveService } from "@/lib/archive/service";
+import { PlanLimitError } from "@/lib/archive/types";
 import { TagValidationError } from "@/lib/archive/tags";
 import { ArchiveUrlError } from "@/lib/archive/url";
 import { requireApiSession } from "../_auth";
@@ -71,6 +72,12 @@ export async function POST(request: Request) {
     }
     return NextResponse.json(result, { status: result.created ? 201 : 200 });
   } catch (error) {
+    if (error instanceof PlanLimitError) {
+      return NextResponse.json(
+        { error: error.message, code: error.code, upgradeRequired: error.upgradeRequired },
+        { status: 403 },
+      );
+    }
     if (error instanceof ArchiveUrlError) {
       return NextResponse.json({ error: error.message, code: "invalid_url" }, { status: 400 });
     }

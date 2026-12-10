@@ -2,16 +2,32 @@
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useViewPreference } from "@/app/use-preferences";
+import { BILLING_SETTINGS_HREF } from "@/lib/billing/presentation";
 
 type View = "rendered" | "readable" | "original";
 
-export function ArchiveViewer({ archiveId, readableHtml, hasRendered = false }: { archiveId: string; readableHtml: string | null; hasRendered?: boolean }) {
-  const views = useMemo<View[]>(() => hasRendered ? ["rendered", "readable", "original"] : ["readable", "original"], [hasRendered]);
+export function ArchiveViewer({
+  archiveId,
+  readableHtml,
+  hasRendered = false,
+  isPro = false,
+}: {
+  archiveId: string;
+  readableHtml: string | null;
+  hasRendered?: boolean;
+  isPro?: boolean;
+}) {
+  const views = useMemo<View[]>(() => ["rendered", "readable", "original"], []);
   const { preference, ready, setPreference } = useViewPreference();
   const [selected, setSelected] = useState<View>(hasRendered ? "rendered" : "readable");
   useEffect(() => {
-    if (ready && views.includes(preference)) setSelected(preference);
-  }, [preference, ready, views]);
+    if (!ready) return;
+    if (preference === "rendered" && !hasRendered) {
+      setSelected("readable");
+      return;
+    }
+    if (views.includes(preference)) setSelected(preference);
+  }, [hasRendered, preference, ready, views]);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   function selectFromKeyboard(event: KeyboardEvent<HTMLButtonElement>, index: number) {
@@ -28,7 +44,9 @@ export function ArchiveViewer({ archiveId, readableHtml, hasRendered = false }: 
 
   function selectView(view: View) {
     setSelected(view);
-    setPreference(view);
+    if (view !== "rendered" || hasRendered) {
+      setPreference(view);
+    }
   }
 
   const label = (view: View) => view === "rendered" ? "렌더링 결과" : view === "readable" ? "읽기" : "원문";
@@ -52,14 +70,15 @@ export function ArchiveViewer({ archiveId, readableHtml, hasRendered = false }: 
               onKeyDown={(event) => selectFromKeyboard(event, index)}
             >
               {label(view)}
+              {view === "rendered" && !hasRendered && !isPro ? <span className="badge badge-accent" style={{ marginLeft: 6 }}>Pro</span> : null}
             </button>
           ))}
         </div>
       </div>
 
-      {hasRendered ? (
-        <div id="rendered-panel" role="tabpanel" aria-labelledby="rendered-tab" hidden={selected !== "rendered"}>
-          {selected === "rendered" ? (
+      <div id="rendered-panel" role="tabpanel" aria-labelledby="rendered-tab" hidden={selected !== "rendered"}>
+        {hasRendered ? (
+          selected === "rendered" ? (
             <iframe
               className="snapshot-frame"
               src={`/archives/${encodeURIComponent(archiveId)}/rendered`}
@@ -67,9 +86,40 @@ export function ArchiveViewer({ archiveId, readableHtml, hasRendered = false }: 
               referrerPolicy="no-referrer"
               title="보관된 페이지 렌더링 결과"
             />
-          ) : null}
-        </div>
-      ) : null}
+          ) : null
+        ) : isPro ? (
+          <div className="card-body">
+            <p role="status"><strong>이 아카이브에는 렌더링 스냅샷이 저장되어 있지 않습니다.</strong></p>
+            <p className="muted mt-2">
+              Free 플랜에서 저장되었거나 렌더링 캡처가 생략된 아카이브입니다. 읽기 탭 또는 원문 탭에서 보관된 내용을 확인할 수 있습니다.
+            </p>
+            <div className="upgrade-callout-actions">
+              <button className="btn btn-sm" onClick={() => selectView("readable")} type="button">
+                읽기 탭으로 이동
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="card-body">
+            <p className="badge badge-accent" style={{ marginBottom: 8 }}>Pro 기능</p>
+            <p role="status"><strong>브라우저 렌더링 캡처는 Pro 플랜에서 제공됩니다.</strong></p>
+            <p className="muted mt-2">
+              이 아카이브에는 렌더링 스냅샷이 저장되어 있지 않습니다. 읽기 탭 또는 원문 탭에서 보관된 내용을 확인할 수 있습니다.
+            </p>
+            <p className="dim text-xs mt-2">
+              Pro 플랜으로 업그레이드하면 JavaScript로 렌더링되는 페이지와 스타일·글꼴까지 그대로 보존할 수 있습니다.
+            </p>
+            <div className="upgrade-callout-actions">
+              <a className="btn btn-primary btn-sm" href={BILLING_SETTINGS_HREF}>
+                Pro 플랜 업그레이드
+              </a>
+              <button className="btn btn-ghost btn-sm" onClick={() => selectView("readable")} type="button">
+                읽기 탭으로 이동
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
 
       <div id="readable-panel" role="tabpanel" aria-labelledby="readable-tab" hidden={selected !== "readable"}>
         {readableHtml === null ? (

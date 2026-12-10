@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { validateFolderName } from "@/app/folder-form-state";
 import { BoxIcon } from "@/app/icons";
 import type { Folder } from "@/lib/archive/types";
+import { BILLING_SETTINGS_HREF } from "@/lib/billing/presentation";
 import { ApiError, useCreateFolderMutation, useFoldersQuery } from "@/lib/query";
 
 export function LibraryClient({
@@ -22,15 +23,18 @@ export function LibraryClient({
   const createFolder = useCreateFolderMutation();
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [upgradeRequired, setUpgradeRequired] = useState(false);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const validationError = validateFolderName(name);
     if (validationError) {
       setError(validationError);
+      setUpgradeRequired(false);
       return;
     }
     setError(null);
+    setUpgradeRequired(false);
     try {
       const folder = await createFolder.mutateAsync(name.trim());
       setName("");
@@ -40,6 +44,7 @@ export function LibraryClient({
     } catch (caught) {
       if (caught instanceof ApiError) {
         setError(caught.message);
+        setUpgradeRequired(Boolean(caught.details?.upgradeRequired));
       } else {
         setError("폴더를 만들지 못했습니다. 잠시 후 다시 시도해 주세요.");
       }
@@ -71,9 +76,15 @@ export function LibraryClient({
             </button>
           </form>
           {error ? (
-            <p aria-live="polite" className="error mt-2" role="status">
+            <p aria-live="polite" className="error mt-2" id="library-folder-error" role="status">
               {error}
             </p>
+          ) : null}
+          {upgradeRequired ? (
+            <div className="upgrade-callout" role="status">
+              <span>Pro 플랜으로 업그레이드하면 폴더를 무제한으로 만들 수 있습니다.</span>
+              <a className="btn btn-primary btn-sm" href={BILLING_SETTINGS_HREF}>Pro 업그레이드</a>
+            </div>
           ) : null}
         </div>
       </div>
