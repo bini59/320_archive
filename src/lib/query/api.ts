@@ -1,10 +1,7 @@
 import type {
   Archive,
   ArchiveCreationResult,
-  ArchiveVisibility,
   Folder,
-  PublicArchiveQuery,
-  PublicArchiveResult,
 } from "@/lib/archive/types";
 import { ApiError } from "./query-client";
 
@@ -17,7 +14,6 @@ export interface CreateArchiveInput {
   url: string;
   tags?: string;
   folderId: string;
-  visibility?: ArchiveVisibility;
 }
 
 async function fetchJson<T>(input: string, init?: RequestInit): Promise<T> {
@@ -77,15 +73,6 @@ export async function fetchFolderArchives(folderId: string): Promise<FolderArchi
   return fetchJson<FolderArchivesPayload>(`/api/folders/${encodeURIComponent(folderId)}`);
 }
 
-export async function fetchPublicArchives(query: PublicArchiveQuery = {}): Promise<PublicArchiveResult> {
-  const params = new URLSearchParams();
-  if (query.q?.trim()) params.set("q", query.q.trim());
-  if (query.tag?.trim()) params.set("tag", query.tag.trim());
-  if (query.page && query.page > 1) params.set("page", String(query.page));
-  const qs = params.toString();
-  return fetchJson<PublicArchiveResult>(qs ? `/api/archives?${qs}` : "/api/archives");
-}
-
 export async function fetchArchiveDetail(id: string): Promise<Archive> {
   const data = await fetchJson<{ archive: Archive }>(`/api/archives/${encodeURIComponent(id)}`);
   return data.archive;
@@ -95,15 +82,5 @@ export async function createArchiveApi(input: CreateArchiveInput): Promise<Archi
   return fetchJson<ArchiveCreationResult>("/api/archives", {
     method: "POST",
     body: JSON.stringify(input),
-  });
-}
-
-export async function setArchiveVisibilityApi(
-  id: string,
-  visibility: ArchiveVisibility,
-): Promise<{ id: string; visibility: ArchiveVisibility }> {
-  return fetchJson<{ id: string; visibility: ArchiveVisibility }>(`/api/archives/${encodeURIComponent(id)}`, {
-    method: "PATCH",
-    body: JSON.stringify({ visibility }),
   });
 }

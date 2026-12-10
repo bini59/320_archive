@@ -242,7 +242,7 @@ describe("plan quota enforcement and feature gating", () => {
     expect(await readFile(path.join(archiveRoot, proResult.archive.id, "rendered.html"), "utf8")).toContain("hydrated pro view");
   });
 
-  it("allows reading, searching, sharing, and deleting existing items after Pro -> Free downgrade while blocking new creations until under limit", async () => {
+  it("allows reading and deleting existing items after Pro -> Free downgrade while blocking new creations until under limit", async () => {
     const { service } = await createFixture();
     seedUser(service, "downgrade-user", "pro");
 
@@ -253,7 +253,7 @@ describe("plan quota enforcement and feature gating", () => {
     }
     const archives: Awaited<ReturnType<ArchiveService["create"]>>["archive"][] = [];
     for (let i = 1; i <= 31; i += 1) {
-      const created = await service.create(`https://example.com/pro-${i}`, "pro-tag", "downgrade-user", folders[0].id, "private");
+      const created = await service.create(`https://example.com/pro-${i}`, "pro-tag", "downgrade-user", folders[0].id);
       expect(created.archive.status).toBe("saved");
       archives.push(created.archive);
     }
@@ -267,12 +267,10 @@ describe("plan quota enforcement and feature gating", () => {
     });
     expect(service.getUserEntitlement("downgrade-user").plan).toBe("free");
 
-    // Existing archives remain readable (including previously rendered snapshots), shareable, searchable
+    // Existing archives remain readable (including previously rendered snapshots)
     expect(service.findOwnedById("downgrade-user", archives[0].id)?.id).toBe(archives[0].id);
     expect(await service.findContent(archives[0].id, "rendered", "downgrade-user")).not.toBeNull();
     expect(await service.findContent(archives[0].id, "readable", "downgrade-user")).not.toBeNull();
-    expect(service.setVisibility("downgrade-user", archives[0].id, "public")).toBe(true);
-    expect(service.listPublic({ q: "Pro Page" }).items.some((item) => item.id === archives[0].id)).toBe(true);
     expect(service.renameFolder("downgrade-user", folders[0].id, "Renamed Folder")?.name).toBe("Renamed Folder");
 
     // New archive and folder creation are blocked

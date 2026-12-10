@@ -18,10 +18,6 @@ export function HomeSkeleton() {
   return <div aria-busy="true" aria-label="사이트 등록" className="page"><p className="sr-only" role="status">사이트 등록을 불러오는 중입니다.</p><div className="page-head"><div><SkeletonBlock className="skeleton-heading" /><SkeletonBlock className="skeleton-text" /></div><SkeletonBlock className="skeleton-button" /></div><HomeDataSkeleton /></div>;
 }
 
-export function ArchivesSkeleton() {
-  return <div aria-busy="true" aria-label="공개 아카이브" className="page"><p className="sr-only" role="status">공개 아카이브를 불러오는 중입니다.</p><div className="page-head"><div><SkeletonBlock className="skeleton-heading" /><SkeletonBlock className="skeleton-text" /></div><SkeletonBlock className="skeleton-button" /></div><div className="toolbar"><SkeletonBlock className="skeleton-input" /><SkeletonBlock className="skeleton-button" /></div><div className="card"><div className="grid gap-3 sm:grid-cols-2">{Array.from({ length: 6 }, (_, index) => <article className="card card-body" key={index}><SkeletonBlock className="skeleton-label" /><SkeletonBlock className="skeleton-card-title" /><SkeletonBlock className="skeleton-url" /><SkeletonBlock className="skeleton-text skeleton-text-short" /></article>)}</div></div></div>;
-}
-
 export function LibrarySkeleton() {
   return <div aria-busy="true" aria-label="내 보관함" className="page"><p className="sr-only" role="status">내 보관함을 불러오는 중입니다.</p><div className="page-head"><div><SkeletonBlock className="skeleton-heading" /><SkeletonBlock className="skeleton-text" /></div></div><LibraryDataSkeleton /></div>;
 }

@@ -1,7 +1,7 @@
 "use server";
 
 import { cookies } from "next/headers";
-import { revalidatePath, revalidateTag, updateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { endAdminSession, isArchiveAdmin, startAdminSession } from "@/lib/admin";
 import {
@@ -51,9 +51,7 @@ export async function createArchiveAction(
 
   let archiveId: string;
   try {
-    const visibility = formData.get("visibility") === "public" ? "public" : "private";
-    const result = await getArchiveService().create(value.trim(), tags, identity.userId, folderId, visibility);
-    if (visibility === "public") revalidateTag("public-archives", "max");
+    const result = await getArchiveService().create(value.trim(), tags, identity.userId, folderId);
     const formError = formErrorForCaptureFailure(result.archive.failureCode);
     if (formError) {
       const presentation = captureFailurePresentation(result.archive.failureCode!);
@@ -122,7 +120,6 @@ export async function retryArchiveAction(
     return { error: "이 아카이브는 다시 시도할 수 없습니다.", archiveId: result.archive.id, failureCode: result.archive.failureCode, errorKind: presentation?.kind ?? "permanent", retryable: false };
   }
 
-  revalidateTag("public-archives", "max");
   redirect(`/archives/${result.archive.id}`);
 }
 
@@ -159,17 +156,6 @@ export async function renameFolderAction(formData: FormData): Promise<void> {
   redirect("/library");
 }
 
-export async function setArchiveVisibilityAction(formData: FormData): Promise<void> {
-  const identity = await requireAuthenticatedSession();
-  const id = formData.get("id");
-  const visibility = formData.get("visibility");
-  if (typeof id === "string" && (visibility === "public" || visibility === "private")) {
-    getArchiveService().setVisibility(identity.userId, id, visibility);
-    revalidateTag("public-archives", "max");
-  }
-  redirect("/library");
-}
-
 export async function deleteFolderAction(formData: FormData): Promise<void> {
   const identity = await requireAuthenticatedSession();
   const id = formData.get("id");
@@ -197,7 +183,7 @@ export async function logoutAction(): Promise<void> {
 
 export async function adminSignInAction(_previousState: AdminSignInState, formData: FormData): Promise<AdminSignInState> {
   const result = await startAdminSession(formData.get("secret"));
-  if (result === "ok") redirect("/archives");
+  if (result === "ok") redirect("/library");
   if (result === "locked") return { error: "인증 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요." };
   if (result === "unconfigured") return { error: "관리 기능이 설정되지 않았습니다." };
   return { error: "관리자 비밀키가 올바르지 않습니다." };
@@ -223,7 +209,6 @@ export async function updateArchiveTagsAction(_previousState: ArchiveAdminState,
     throw error;
   }
   if (!updated) return { kind: "not_found", message: ADMIN_MESSAGES.notFound };
-  updateTag("public-archives");
   revalidatePath(`/archives/${id}`);
   return { kind: "success", message: ADMIN_MESSAGES.tagsSaved };
 }
@@ -235,8 +220,7 @@ export async function deleteArchiveAction(_previousState: ArchiveAdminState, for
   if (formData.get("confirm") !== "delete") return { kind: "validation", message: ADMIN_MESSAGES.confirmRequired };
 
   const outcome = await getArchiveService().deleteArchive(id);
-  updateTag("public-archives");
   if (outcome === "not_found") return { kind: "not_found", message: ADMIN_MESSAGES.notFound };
   if (outcome === "files_pending") return { kind: "partial", message: ADMIN_MESSAGES.filesPending };
-  redirect("/archives?deleted=1");
+  redirect("/library");
 }

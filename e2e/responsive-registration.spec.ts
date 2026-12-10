@@ -113,7 +113,7 @@ test("gives form controls semantic groups that can wrap long validation text", a
   await openRegistrationForm(page);
 
   await expect(page.locator(".archive-form-folder")).toContainText("Folder");
-  await expect(page.locator(".archive-form-visibility")).toContainText("Visibility");
+  await expect(page.locator(".archive-form-visibility")).toHaveCount(0);
   await expect(page.locator(".archive-form-tags")).toContainText("Tags");
   await expect(page.locator(".archive-form-errors")).toHaveCount(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);

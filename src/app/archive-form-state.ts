@@ -10,7 +10,6 @@ export interface ArchiveFormContext {
   url: string;
   tags: string;
   folderId: string;
-  visibility: "private" | "public";
   returnTo: string;
 }
 
@@ -51,12 +50,10 @@ export function captureFailurePresentation(code: CaptureFailureCode) {
 }
 
 export function formContextFromData(formData: FormData): ArchiveFormContext {
-  const visibility = formData.get("visibility") === "public" ? "public" : "private";
   return {
     url: typeof formData.get("url") === "string" ? String(formData.get("url")) : "",
     tags: typeof formData.get("tags") === "string" ? String(formData.get("tags")) : "",
     folderId: typeof formData.get("folderId") === "string" ? String(formData.get("folderId")) : "",
-    visibility,
     returnTo: typeof formData.get("returnTo") === "string" ? String(formData.get("returnTo")) : "",
   };
 }

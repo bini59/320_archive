@@ -26,7 +26,7 @@ export default async function AdminPage() {
             <form action={adminSignOutAction}>
               <p className="muted" role="status">관리자로 인증되어 있습니다.</p>
               <div className="mt-3 chips">
-                <a className="btn btn-sm" href="/archives">공개 아카이브로</a>
+                <a className="btn btn-sm" href="/library">내 보관함으로</a>
                 <button className="btn btn-sm btn-ghost" type="submit">관리자 인증 해제</button>
               </div>
             </form>

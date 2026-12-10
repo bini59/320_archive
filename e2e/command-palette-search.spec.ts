@@ -1,22 +1,19 @@
 import { expect, test } from "@playwright/test";
 
-test("command palette search replaces the public archive search field value", async ({ page }) => {
-  await page.goto("/archives?q=first");
-  const search = page.locator("#archive-search");
-  await expect(search).toHaveValue("first");
-  await search.fill("draft");
+test("command palette filters workspace destinations and navigates on Enter", async ({ page }) => {
+  await page.goto("/app");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
   await page.keyboard.press("Control+k");
-  await page.locator("#command-search").fill("second");
+  await page.locator("#command-search").fill("Library");
   await page.keyboard.press("Enter");
 
-  await expect(page).toHaveURL(/\/archives\?q=second$/);
-  await expect(search).toHaveValue("second");
+  await expect(page).toHaveURL(/\/library$/);
 });
 
 test("command palette leaves focus alone on load and returns it to the trigger on close", async ({ page }) => {
   await page.goto("/app");
-  const trigger = page.getByRole("button", { name: "Open search" });
+  const trigger = page.getByRole("button", { name: "Open quick navigation" });
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(trigger).not.toBeFocused();
 
