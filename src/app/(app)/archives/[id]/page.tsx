@@ -10,7 +10,7 @@ import { ArchiveAdminPanel } from "./archive-admin-panel";
 import { getArchiveService } from "@/lib/archive/service";
 import { SnapshotContentNotFoundError, type ArchiveStatus } from "@/lib/archive/types";
 import { captureFailurePresentation } from "@/app/archive-form-state";
-import { ArchiveDetailSkeleton } from "../../skeletons";
+import { ArchiveDetailSkeleton } from "@/app/skeletons";
 
 const statusPresentation: Record<ArchiveStatus, { badge: string; label: string; description: string }> = {
   pending: { badge: "badge", label: "캡처 중", description: "페이지를 캡처하고 있습니다." },
@@ -77,7 +77,7 @@ async function ArchiveContent({ params }: { params: Promise<{ id: string }> }) {
           <h1>{archive.snapshot?.title ?? "보관 요청 상세"}</h1>
           <p>{status.description}</p>
         </div>
-        <a className="btn btn-ghost" href="/">다른 URL 보관하기</a>
+        <a className="btn btn-ghost" href="/app">다른 URL 보관하기</a>
       </div>
 
       <div className="detail-layout">

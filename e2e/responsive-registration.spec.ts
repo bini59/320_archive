@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 async function openRegistrationForm(page: Page) {
-  await page.goto("/");
+  await page.goto("/app");
   await expect(page.getByRole("heading", { name: "사이트 등록" })).toBeVisible();
   await expect(page.locator(".archive-form-fields")).toBeVisible();
 }

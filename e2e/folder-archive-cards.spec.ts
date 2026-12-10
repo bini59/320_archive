@@ -14,7 +14,7 @@ async function createFolderAndArchive(page: Page) {
   const folderUrl = await folderCard.getAttribute("href");
 
   const longQuery = "title=" + "긴주소".repeat(32) + "&test=" + encodeURIComponent(folderName);
-  await page.goto("/");
+  await page.goto("/app");
   await page.getByLabel(/보관 폴더/).selectOption({ label: folderName });
   await page.getByLabel(/URL/i).fill(`http://cards.fixture.test:3101/success?${longQuery}`);
   await page.getByRole("button", { name: /아카이브 추가|보관|저장|제출|캡처/ }).click();

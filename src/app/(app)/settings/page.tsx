@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ThemeToggle } from "../theme-toggle";
-import { useViewPreference } from "../use-preferences";
+import { ThemeToggle } from "@/app/theme-toggle";
+import { useViewPreference } from "@/app/use-preferences";
 import type { ViewPreference } from "@/lib/preferences";
 
 const VIEWS: Array<{ value: ViewPreference; label: string }> = [

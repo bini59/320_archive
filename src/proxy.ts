@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { extractRouteLocale, isProtectedAppPath, LOCALE_HEADER } from "@/i18n/config";
 import {
   AuthConfigurationError,
   AuthUnavailableError,
@@ -9,15 +10,31 @@ import {
 } from "@/lib/auth";
 
 export async function proxy(request: NextRequest) {
-  if (isE2eAuthBypass()) return NextResponse.next();
+  const { pathname, search } = request.nextUrl;
+
+  const requestHeaders = new Headers(request.headers);
+  const routeLocale = extractRouteLocale(pathname);
+  if (routeLocale) {
+    requestHeaders.set(LOCALE_HEADER, routeLocale);
+    return NextResponse.next({ request: { headers: requestHeaders } });
+  }
+  requestHeaders.delete(LOCALE_HEADER);
+
+  if (!isProtectedAppPath(pathname)) {
+    return NextResponse.next({ request: { headers: requestHeaders } });
+  }
+
+  if (isE2eAuthBypass()) return NextResponse.next({ request: { headers: requestHeaders } });
 
   const sid = request.cookies.get("sid")?.value;
   try {
     const identity = await verifySession(sid);
-    if (identity?.membership?.status === "active") return NextResponse.next();
+    if (identity?.membership?.status === "active") {
+      return NextResponse.next({ request: { headers: requestHeaders } });
+    }
 
-    const appOrigin = process.env.APP_ORIGIN?.replace(/\/$/, "") ?? new URL(request.url).origin;
-    const response = NextResponse.redirect(loginUrl(`${appOrigin}/`));
+    const appOrigin = process.env.APP_ORIGIN?.trim().replace(/\/$/, "") || new URL(request.url).origin;
+    const response = NextResponse.redirect(loginUrl(`${appOrigin}${pathname}${search}`));
     if (sid) response.cookies.delete({ name: "sid", path: "/" });
     return response;
   } catch (error) {
@@ -31,4 +48,17 @@ export async function proxy(request: NextRequest) {
   }
 }
 
-export const config = { matcher: ["/"] };
+export const config = {
+  matcher: [
+    "/app",
+    "/app/:path*",
+    "/en",
+    "/en/:path*",
+    "/ko",
+    "/ko/:path*",
+    "/ja",
+    "/ja/:path*",
+    "/zh",
+    "/zh/:path*",
+  ],
+};

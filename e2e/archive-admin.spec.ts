@@ -7,7 +7,7 @@ test("admin edits tags and deletes an archive while public visitors see no contr
   await page.goto("/library");
   await page.getByLabel(/새 폴더 이름/).fill(`Admin ${run}`);
   await page.getByRole("button", { name: "폴더 만들기" }).click();
-  await page.goto("/");
+  await page.goto("/app");
   await page.getByLabel(/보관 폴더/).selectOption({ index: 1 });
   await page.getByLabel("공개 설정").selectOption("public");
   await page.getByLabel(/URL/i).fill(`http://saved.fixture.test:3101/success?${run}`);

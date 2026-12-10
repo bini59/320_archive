@@ -1,0 +1,28 @@
+{
+  "metadata": {
+    "title": "InAmber",
+    "description": "在网页消失前将其长期封存的个人网页归档服务。"
+  },
+  "common": {
+    "brand": "InAmber",
+    "openApp": "打开应用",
+    "exploreArchives": "浏览公开归档"
+  },
+  "languageSwitcher": {
+    "label": "语言"
+  },
+  "site": {
+    "badge": "个人网页归档",
+    "heroTitle": "在网页消逝之前，将其完整封存。",
+    "heroDescription": "保存完整渲染快照、纯净阅读视图与原始 HTML，随时在你的专属归档库中检索与查阅。",
+    "primaryCta": "开始使用 InAmber",
+    "secondaryCta": "浏览公开归档",
+    "featuresTitle": "为长久保存而设计",
+    "feature1Title": "自包含本地快照",
+    "feature1Description": "将渲染后的 DOM、CSS、字体和图片本地保存，即使原网站下线也能完整还原浏览。",
+    "feature2Title": "安全阅读模式",
+    "feature2Description": "在保留原始 HTML 与渲染快照的同时，提供干净安全的文章阅读视图。",
+    "feature3Title": "文件夹整理与链接分享",
+    "feature3Description": "使用私密文件夹分类收藏，或将精选归档以公开链接形式分享给他人。"
+  }
+}

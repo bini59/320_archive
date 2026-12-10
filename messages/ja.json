@@ -1,0 +1,28 @@
+{
+  "metadata": {
+    "title": "InAmber",
+    "description": "消えてしまう前にウェブコンテンツを長期保存する個人向けウェブアーカイブ。"
+  },
+  "common": {
+    "brand": "InAmber",
+    "openApp": "アプリを開く",
+    "exploreArchives": "公開アーカイブを見る"
+  },
+  "languageSwitcher": {
+    "label": "言語"
+  },
+  "site": {
+    "badge": "個人向けウェブアーカイブ",
+    "heroTitle": "消える前に、ウェブをそのまま残す。",
+    "heroDescription": "レンダリング済みスナップショット、快適なリーダー表示、原文HTMLまで自分のライブラリに安全に保存できます。",
+    "primaryCta": "InAmber を始める",
+    "secondaryCta": "公開アーカイブを探す",
+    "featuresTitle": "長期保存のための設計",
+    "feature1Title": "自己完結型スナップショット",
+    "feature1Description": "DOM・CSS・フォント・画像をローカルに保存するため、元ページが消えても閲覧できます。",
+    "feature2Title": "安全なリーダー表示",
+    "feature2Description": "原文HTMLとレンダリング結果に加え、記事本文をすっきり読めるビューを提供します。",
+    "feature3Title": "フォルダ管理とリンク共有",
+    "feature3Description": "非公開フォルダで資料を整理し、必要なアーカイブだけ公開リンクで共有できます。"
+  }
+}

@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test.describe("profile menu", () => {
   test("sits at the bottom left of the sidebar instead of the topbar", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto("/");
+    await page.goto("/app");
 
     const trigger = page.getByRole("complementary").getByRole("button", { name: /프로필 메뉴/ });
     await expect(trigger).toHaveAttribute("aria-expanded", "false");
@@ -26,7 +26,7 @@ test.describe("profile menu", () => {
   });
 
   test("closes on Escape and on an outside click, and cycles items with arrow keys", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/app");
     const trigger = page.getByRole("complementary").getByRole("button", { name: /프로필 메뉴/ });
     const menu = page.getByRole("menu", { name: "프로필 메뉴" });
 
@@ -47,7 +47,7 @@ test.describe("profile menu", () => {
   });
 
   test("reaches site preferences from the sidebar", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/app");
     await page.getByRole("complementary").getByRole("link", { name: "사이트 환경설정" }).click();
 
     await expect(page).toHaveURL(/\/settings$/);
