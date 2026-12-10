@@ -25,9 +25,9 @@
 
 ## Deployment
 
-- 브랜치·CI/CD 흐름은 `staging -> main`을 따른다.
-  - PR 및 `staging` push: `.github/workflows/validate.yml` (`ubuntu-24.04-arm`, `**/*.md`·`docs/**` 제외)이 `pnpm install --frozen-lockfile`, `lint`, `typecheck`, 단위·통합 테스트, Playwright E2E, `pnpm build`, Docker build, 컨테이너 `/health/ready` 및 Chromium 실행 smoke를 검증한다.
-  - `staging -> main` 승격 후 `main` push: `.github/workflows/cd.yml`이 ARM64 이미지를 GHCR(`ghcr.io/bini59/320_archive:sha-<commit>-<ts>`, `latest`)에 발행한다.
+- 브랜치·CI/CD 흐름은 `dev -> main`을 따른다.
+  - PR 및 `dev` push: `.github/workflows/validate.yml` (`ubuntu-24.04-arm`, `**/*.md`·`docs/**` 제외)이 `pnpm install --frozen-lockfile`, `lint`, `typecheck`, 단위·통합 테스트, Playwright E2E, `pnpm build`, Docker build, 컨테이너 `/health/ready` 및 Chromium 실행 smoke를 검증한다.
+  - `dev -> main` 승격 후 `main` push: `.github/workflows/cd.yml`이 ARM64 이미지를 GHCR(`ghcr.io/bini59/320_archive:sha-<commit>-<ts>`, `latest`)에 발행한다.
 - 운영 배포는 Oracle k3s의 `archive` namespace(Deployment `archive`, RWO PVC `data`를 `/data`에 마운트)이며, GitOps 저장소 `bini59/homelab`(`apps/archive`)의 Flux ImagePolicy가 최신 `sha-<commit>-<ts>` 태그를 자동 롤아웃한다.
 - 외부 노출은 Cloudflare Tunnel(`oracle-k3s`)에서 `http://archive.archive.svc.cluster.local:3000`으로 연결한다. Tunnel ingress/도메인 라우팅과 k3s Secret(`archive/env`, `ghcr-pull`)은 운영자가 별도로 구성하며, 애플리케이션 저장소에 임의의 Tunnel 설정이나 직접 배포 자동화는 만들지 않는다.
 

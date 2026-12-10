@@ -104,10 +104,10 @@ pnpm setup:auth
 
 외부 노출은 Cloudflare Tunnel `oracle-k3s`에서 `http://archive.archive.svc.cluster.local:3000`으로 연결합니다. Cloudflare Tunnel ingress, 공개 도메인 TLS, 엣지 rate limit, k3s Secret(`archive/env`, `ghcr-pull`)은 운영 환경의 책임이며 이 저장소에서 생성하거나 변경하지 않습니다.
 
-### CI/CD (`staging -> main`)
+### CI/CD (`dev -> main`)
 
-- **PR 및 `staging` 검증 (`.github/workflows/validate.yml`)**: `pull_request`와 `staging` 브랜치 `push` 시 GitHub-hosted ARM64 runner(`ubuntu-24.04-arm`)에서 `pnpm install --frozen-lockfile`, `lint`, `typecheck`, 단위·통합 테스트, Playwright E2E, production build, Docker build, 컨테이너 `/health/ready` 및 Chromium 실행 smoke test를 실행합니다. `**/*.md` 및 `docs/**`만 변경된 경우에는 실행을 건너뜁니다.
-- **프로덕션 이미지 발행 (`.github/workflows/cd.yml`)**: `staging -> main` 승격으로 코드 변경이 `main`에 push되면 ARM64 이미지를 `ghcr.io/bini59/320_archive:sha-<full-commit-sha>-<unix time>` immutable tag와 편의용 `latest` tag로 GHCR에 게시합니다(`**/*.md` 및 `docs/**` 변경 제외).
+- **PR 및 `dev` 검증 (`.github/workflows/validate.yml`)**: `pull_request`와 `dev` 브랜치 `push` 시 GitHub-hosted ARM64 runner(`ubuntu-24.04-arm`)에서 `pnpm install --frozen-lockfile`, `lint`, `typecheck`, 단위·통합 테스트, Playwright E2E, production build, Docker build, 컨테이너 `/health/ready` 및 Chromium 실행 smoke test를 실행합니다. `**/*.md` 및 `docs/**`만 변경된 경우에는 실행을 건너뜁니다.
+- **프로덕션 이미지 발행 (`.github/workflows/cd.yml`)**: `dev -> main` 승격으로 코드 변경이 `main`에 push되면 ARM64 이미지를 `ghcr.io/bini59/320_archive:sha-<full-commit-sha>-<unix time>` immutable tag와 편의용 `latest` tag로 GHCR에 게시합니다(`**/*.md` 및 `docs/**` 변경 제외).
 - **k3s/Flux 롤아웃**: `bini59/homelab`(`apps/archive`)의 Flux ImagePolicy가 최신 `sha-<commit>-<ts>` 태그를 선택해 homelab 저장소에 커밋하고 롤아웃합니다(보통 2~3분). self-hosted runner와 호스트 배포 스크립트는 사용하지 않으며, 배포 전 자동 volume 백업도 수행하지 않습니다.
 
 ### Local Docker execution
