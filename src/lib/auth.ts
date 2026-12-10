@@ -143,11 +143,11 @@ export async function currentAppOrigin() {
   return `${protocol}://${host}`;
 }
 
-export async function requireAuthenticatedSession(returnToPath = "/") {
+export async function requireAuthenticatedSession(returnToPath = "/app") {
   const sid = (await cookies()).get("sid")?.value;
   const identity = await verifySession(sid);
   if (!identity || identity.membership?.status !== "active") {
-    const safePath = returnToPath.startsWith("/") && !returnToPath.startsWith("//") ? returnToPath : "/";
+    const safePath = returnToPath.startsWith("/") && !returnToPath.startsWith("//") ? returnToPath : "/app";
     redirect(loginUrl(`${await currentAppOrigin()}${safePath}`).toString());
   }
   return identity;

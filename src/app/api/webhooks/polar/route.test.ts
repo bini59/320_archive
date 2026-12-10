@@ -142,7 +142,10 @@ describe("POST /api/webhooks/polar", () => {
 
   it("is not intercepted by src/proxy.ts auth matcher", () => {
     expect(proxyConfig.matcher).not.toContain("/api/webhooks/polar");
-    expect(proxyConfig.matcher).toEqual(["/"]);
+    for (const pattern of proxyConfig.matcher) {
+      expect(pattern.startsWith("/api")).toBe(false);
+      expect(pattern).not.toBe("/:path*");
+    }
   });
 
   it("returns 403 when webhook signature verification fails", async () => {

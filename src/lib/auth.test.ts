@@ -141,14 +141,14 @@ describe("requireAuthenticatedSession", () => {
     );
   });
 
-  it("falls back to root return_to for protocol-relative paths", async () => {
+  it("falls back to /app return_to for protocol-relative paths", async () => {
     headerMocks.cookies.mockResolvedValue({ get: () => undefined });
     headerMocks.redirect.mockImplementation((target: string) => {
       throw new Error(`REDIRECT:${target}`);
     });
 
     await expect(requireAuthenticatedSession("//evil.example/steal")).rejects.toThrow(
-      "REDIRECT:https://auth.example.test/login?client_id=archive&return_to=https%3A%2F%2Farchive.example.test%2F",
+      "REDIRECT:https://auth.example.test/login?client_id=archive&return_to=https%3A%2F%2Farchive.example.test%2Fapp",
     );
   });
 });

@@ -112,8 +112,8 @@ async function startAsFreeUser(page: Page, label: string): Promise<string> {
 }
 
 async function createFolderOnLibrary(page: Page, name: string) {
-  await page.getByLabel("새 폴더 이름").fill(name);
-  await page.getByRole("button", { name: "폴더 만들기" }).click();
+  await page.getByLabel(/New folder name|새 폴더 이름/).fill(name);
+  await page.getByRole("button", { name: /Create folder|폴더 만들기/ }).click();
   await expect(page.locator(".library-folder-card", { hasText: name })).toBeVisible();
 }
 
@@ -198,12 +198,12 @@ test.describe("billing, webhooks, and plan quotas", () => {
     await expect(page.locator(".library-folder-card")).toHaveCount(3);
 
     // 4th folder is blocked with upgrade prompt
-    await page.getByLabel("새 폴더 이름").fill("차단될 폴더 4");
-    await page.getByRole("button", { name: "폴더 만들기" }).click();
+    await page.getByLabel(/New folder name|새 폴더 이름/).fill("차단될 폴더 4");
+    await page.getByRole("button", { name: /Create folder|폴더 만들기/ }).click();
     await expect(page.locator("#library-folder-error")).toContainText("최대 3개의 폴더만 만들 수 있습니다");
     const callout = page.locator(".upgrade-callout");
     await expect(callout).toBeVisible();
-    await expect(callout.getByRole("link", { name: "Pro 업그레이드" })).toHaveAttribute("href", "/settings#billing");
+    await expect(callout.getByRole("link", { name: /Upgrade to Pro|Pro 업그레이드/ })).toHaveAttribute("href", "/settings#billing");
     await expect(page.locator(".library-folder-card")).toHaveCount(3);
 
     // 2. Signed Polar webhooks (subscription.created -> subscription.active) upgrade user to Pro
@@ -236,10 +236,10 @@ test.describe("billing, webhooks, and plan quotas", () => {
     await createFolderOnLibrary(page, "프로 폴더 4");
     await expect(page.locator(".library-folder-card")).toHaveCount(4);
 
-    await page.goto("/");
-    await page.getByLabel(/보관 폴더/).selectOption({ label: "프로 폴더 4" });
+    await page.goto("/app");
+    await page.getByLabel(/Folder|보관 폴더/).selectOption({ label: "프로 폴더 4" });
     await page.getByLabel(/URL/i).fill(`http://billing.fixture.test:3101/success?user=${userId}`);
-    await page.getByRole("button", { name: /아카이브 추가/ }).click();
+    await page.getByRole("button", { name: /Add Archive|아카이브 추가/ }).click();
     await expect(page).toHaveURL(/\/archives\/[0-9a-f-]{36}$/);
     const archiveUrl = page.url();
     await expect(page.getByText("Fixture saved title").first()).toBeVisible();
@@ -260,8 +260,8 @@ test.describe("billing, webhooks, and plan quotas", () => {
 
     // New folder creation is blocked again on Free plan (4/3 folders)
     await page.goto("/library");
-    await page.getByLabel("새 폴더 이름").fill("강등 후 차단 폴더 5");
-    await page.getByRole("button", { name: "폴더 만들기" }).click();
+    await page.getByLabel(/New folder name|새 폴더 이름/).fill("강등 후 차단 폴더 5");
+    await page.getByRole("button", { name: /Create folder|폴더 만들기/ }).click();
     await expect(page.locator("#library-folder-error")).toContainText("최대 3개의 폴더만 만들 수 있습니다");
     await expect(page.locator(".upgrade-callout")).toBeVisible();
     await expect(page.locator(".library-folder-card")).toHaveCount(4);
@@ -280,7 +280,7 @@ test.describe("billing, webhooks, and plan quotas", () => {
     await page.getByRole("button", { name: "아카이브 삭제" }).click();
     await page.getByRole("button", { name: "영구 삭제" }).click();
     await expect(page).toHaveURL(/\/archives\?deleted=1$/);
-    await expect(page.getByText("아카이브를 삭제했습니다.")).toBeVisible();
+    await expect(page.getByText(/Archive deleted\.|아카이브를 삭제했습니다\./)).toBeVisible();
 
     await page.goto(archiveUrl);
     await expect(page.getByText("아카이브를 찾을 수 없습니다")).toBeVisible();
