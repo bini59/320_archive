@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getArchiveService, type ArchiveService } from "@/lib/archive/service";
-import type { Subscription } from "@/lib/billing/plans";
+import { getSubscriptionSource, type Subscription } from "@/lib/billing/plans";
 import {
   BillingConfigurationError,
   isBillingInterval,
@@ -38,6 +38,10 @@ function isSameRevokedSubscription(
       polarSubscriptionId &&
       existing.polarSubscriptionId === polarSubscriptionId,
   );
+}
+
+function isManualSubscription(existing: Subscription | null): boolean {
+  return getSubscriptionSource(existing) === "manual";
 }
 
 export async function POST(request: Request) {
@@ -96,6 +100,13 @@ export async function POST(request: Request) {
         if (event.type === "subscription.updated" && isSameRevokedSubscription(existing, sub.id)) {
           return { ignored: true };
         }
+        const status = event.type === "subscription.active" ? "active" : mapPolarSubscriptionStatus(sub.status);
+        if (
+          isManualSubscription(existing) &&
+          (Boolean(sub.ended_at) || (status !== "active" && status !== "trialing"))
+        ) {
+          return { ignored: true };
+        }
         const billingInterval =
           resolveBillingIntervalFromProductId(sub.product_id, config) ??
           (isBillingInterval(sub.recurring_interval) ? sub.recurring_interval : null) ??
@@ -117,7 +128,6 @@ export async function POST(request: Request) {
           return { ignored: false };
         }
 
-        const status = event.type === "subscription.active" ? "active" : mapPolarSubscriptionStatus(sub.status);
         service.upsertSubscription({
           userId,
           plan: "pro",
@@ -140,7 +150,7 @@ export async function POST(request: Request) {
           return { ignored: true };
         }
         const existing = service.getSubscription(userId);
-        if (isSameRevokedSubscription(existing, sub.id)) {
+        if (isSameRevokedSubscription(existing, sub.id) || isManualSubscription(existing)) {
           return { ignored: true };
         }
         const billingInterval =
@@ -171,6 +181,9 @@ export async function POST(request: Request) {
           return { ignored: true };
         }
         const existing = service.getSubscription(userId);
+        if (isManualSubscription(existing)) {
+          return { ignored: true };
+        }
         const billingInterval =
           resolveBillingIntervalFromProductId(sub.product_id, config) ??
           (isBillingInterval(sub.recurring_interval) ? sub.recurring_interval : null) ??
@@ -202,7 +215,11 @@ export async function POST(request: Request) {
           const userId = resolveTargetUserId(service, order.customer?.external_id, order.customer_id);
           if (userId) {
             const existing = service.getSubscription(userId);
-            if (!isSameRevokedSubscription(existing, order.subscription_id)) {
+            const mappedStatus = mapPolarSubscriptionStatus(order.subscription.status);
+            if (
+              !isSameRevokedSubscription(existing, order.subscription_id) &&
+              !(isManualSubscription(existing) && mappedStatus !== "active" && mappedStatus !== "trialing" && mappedStatus !== "none")
+            ) {
               const productId = order.product_id ?? order.subscription.product_id;
               const billingInterval =
                 resolveBillingIntervalFromProductId(productId, config) ??
@@ -211,7 +228,6 @@ export async function POST(request: Request) {
                   : null) ??
                 existing?.billingInterval ??
                 null;
-              const mappedStatus = mapPolarSubscriptionStatus(order.subscription.status);
               service.upsertSubscription({
                 userId,
                 plan: "pro",

@@ -229,18 +229,24 @@ export function BillingDashboard({
             {planInfo.plan === "pro" ? (
               <>
                 <p className="billing-status-title">
-                  {planInfo.isCanceling
-                    ? planInfo.periodEndFormatted
-                      ? `${planInfo.periodEndFormatted}에 해지 예정입니다.`
-                      : "구독이 해지 예정 상태입니다."
-                    : "Pro 플랜을 이용 중입니다."}
+                  {planInfo.isManual
+                    ? "관리자가 부여한 Pro 플랜을 이용 중입니다."
+                    : planInfo.isCanceling
+                      ? planInfo.periodEndFormatted
+                        ? `${planInfo.periodEndFormatted}에 해지 예정입니다.`
+                        : "구독이 해지 예정 상태입니다."
+                      : "Pro 플랜을 이용 중입니다."}
                 </p>
                 <p className="muted text-xs mt-1">
-                  {planInfo.isCanceling
-                    ? "만료일까지 무제한 아카이브·폴더, 5 GB 저장 용량, 브라우저 렌더링 캡처를 계속 이용할 수 있습니다."
-                    : planInfo.periodEndFormatted
-                      ? `다음 갱신 예정일: ${planInfo.periodEndFormatted}`
-                      : "무제한 아카이브·폴더, 5 GB 저장 용량, 브라우저 렌더링 캡처를 이용할 수 있습니다."}
+                  {planInfo.isManual
+                    ? planInfo.periodEndFormatted
+                      ? `만료 예정일: ${planInfo.periodEndFormatted} (자동 갱신되지 않습니다.)`
+                      : "만료일 없이 무제한 아카이브·폴더, 5 GB 저장 용량, 브라우저 렌더링 캡처를 이용할 수 있습니다."
+                    : planInfo.isCanceling
+                      ? "만료일까지 무제한 아카이브·폴더, 5 GB 저장 용량, 브라우저 렌더링 캡처를 계속 이용할 수 있습니다."
+                      : planInfo.periodEndFormatted
+                        ? `다음 갱신 예정일: ${planInfo.periodEndFormatted}`
+                        : "무제한 아카이브·폴더, 5 GB 저장 용량, 브라우저 렌더링 캡처를 이용할 수 있습니다."}
                 </p>
               </>
             ) : planInfo.isPastDue ? (
@@ -266,10 +272,10 @@ export function BillingDashboard({
             <UsageMeter label="폴더" percent={folderPercent} valueText={folderValueText} />
           </div>
 
-          {planInfo.plan === "pro" || planInfo.isPastDue || billing.subscription?.hasPortalCustomer ? (
+          {planInfo.hasPortalAccess ? (
             <div className="billing-portal-row">
               <a className={`btn${planInfo.isPastDue ? " btn-primary" : ""}`} href={PORTAL_HREF}>
-                구독 관리 (결제 수단·영수증·해지)
+                {planInfo.isManual ? "이전 결제 내역 관리" : "구독 관리 (결제 수단·영수증·해지)"}
               </a>
             </div>
           ) : null}

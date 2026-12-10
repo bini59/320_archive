@@ -53,6 +53,42 @@ test("SSO admin manages users, manual Pro subscriptions, archive tags, and delet
   await expect(memberRow.getByText("수동", { exact: true })).toBeVisible();
   await expect(memberRow.getByText("무기한", { exact: true })).toBeVisible();
 
+  // Verify manual Pro user's /settings shows manual status without broken Polar portal link
+  await page.context().addCookies([{ name: "sid", value: memberId, url: BASE_URL }]);
+  await page.goto("/settings");
+  const billingRegion = page.getByRole("region", { name: "구독 및 사용량" });
+  await expect(billingRegion.locator(".badge", { hasText: "Pro · 수동" })).toBeVisible();
+  await expect(billingRegion.getByText("관리자가 부여한 Pro 플랜을 이용 중입니다.")).toBeVisible();
+  await expect(billingRegion.getByText(/만료일 없이/)).toBeVisible();
+  await expect(billingRegion.getByRole("link", { name: /구독 관리|이전 결제 내역 관리/ })).toHaveCount(0);
+
+  // Switch back to admin, set an expiration date, verify /settings shows expiry (not renewal), then revoke
+  await page.context().addCookies([{ name: "sid", value: "e2e-admin", url: BASE_URL }]);
+  await page.goto("/admin");
+  await page.getByLabel("사용자 검색").fill(memberId);
+  await page.getByRole("button", { name: "검색" }).click();
+  await expect(memberRow).toBeVisible();
+
+  await memberRow.getByRole("button", { name: "만료일 변경" }).click();
+  const editDialog = page.getByRole("dialog", { name: "수동 Pro 구독 설정" });
+  await expect(editDialog).toBeVisible();
+  await editDialog.getByRole("radio", { name: "만료일 지정" }).check();
+  await editDialog.getByLabel(/만료일 \(KST 기준/).fill("2028-01-15");
+  await editDialog.getByRole("button", { name: "저장" }).click();
+  await expect(memberRow.getByText("2028년 1월 15일")).toBeVisible();
+
+  await page.context().addCookies([{ name: "sid", value: memberId, url: BASE_URL }]);
+  await page.goto("/settings");
+  await expect(billingRegion.getByText(/만료 예정일: 2028년 1월 15일/)).toBeVisible();
+  await expect(billingRegion.getByText(/다음 갱신 예정일/)).toHaveCount(0);
+  await expect(billingRegion.getByRole("link", { name: /구독 관리|이전 결제 내역 관리/ })).toHaveCount(0);
+
+  await page.context().addCookies([{ name: "sid", value: "e2e-admin", url: BASE_URL }]);
+  await page.goto("/admin");
+  await page.getByLabel("사용자 검색").fill(memberId);
+  await page.getByRole("button", { name: "검색" }).click();
+  await expect(memberRow).toBeVisible();
+
   await memberRow.getByRole("button", { name: "구독 해제" }).click();
   const revokeDialog = page.getByRole("dialog", { name: "수동 Pro 구독 해제 확인" });
   await expect(revokeDialog).toBeVisible();

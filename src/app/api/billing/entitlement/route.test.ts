@@ -93,6 +93,7 @@ describe("GET /api/billing/entitlement", () => {
     const body = await response.json();
     expect(body.plan).toBe("pro");
     expect(body.usage).toEqual({ archiveCount: 5, storedBytes: 1024 * 1024, folderCount: 2 });
+    expect(body.subscription.source).toBe("polar");
     expect(body.subscription.hasPortalCustomer).toBe(true);
     expect(body.subscription.polarCustomerId).toBeUndefined();
   });
