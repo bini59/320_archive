@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useSyncExternalStore, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import {
@@ -13,7 +13,12 @@ import {
   type Locale,
 } from "@/i18n/config";
 
+const emptySubscribe = () => () => {};
+const getClientHydrated = () => true;
+const getServerHydrated = () => false;
+
 export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
+  const hydrated = useSyncExternalStore(emptySubscribe, getClientHydrated, getServerHydrated);
   const locale = useLocale();
   const t = useTranslations("languageSwitcher");
   const pathname = usePathname();
@@ -39,7 +44,7 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
       <select
         aria-label={t("label")}
         className="input lang-select"
-        disabled={pending}
+        disabled={!hydrated || pending}
         onChange={(event) => handleChange(event.target.value)}
         value={locale}
       >

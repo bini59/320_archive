@@ -4,11 +4,13 @@ const ADMIN_SECRET = "e2e-admin-secret-value";
 
 test("admin edits tags and deletes an archive while public visitors see no controls", async ({ page }) => {
   const run = `run${Date.now()}`;
+  const folderName = `Admin ${run}`;
   await page.goto("/library");
-  await page.getByLabel(/New folder name/).fill(`Admin ${run}`);
+  await page.getByLabel(/New folder name/).fill(folderName);
   await page.getByRole("button", { name: "Create folder" }).click();
+  await expect(page.locator("a.library-folder-card", { hasText: folderName })).toBeVisible();
   await page.goto("/app");
-  await page.getByLabel(/Folder/).selectOption({ index: 1 });
+  await page.getByLabel(/Folder/).selectOption({ label: folderName });
   await page.getByLabel("Visibility").selectOption("public");
   await page.getByLabel(/URL/i).fill(`http://saved.fixture.test:3101/success?${run}`);
   await page.getByLabel(/Tags/).fill(`Old${run}, Keep${run}`);

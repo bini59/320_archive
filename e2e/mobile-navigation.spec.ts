@@ -13,6 +13,7 @@ async function createArchive(page: Page) {
   const folderName = `Mobile ${Date.now()}-${Math.random()}`;
   await page.getByLabel("New folder name").fill(folderName);
   await page.getByRole("button", { name: "Create folder" }).click();
+  await expect(page.locator("a.library-folder-card", { hasText: folderName })).toBeVisible();
   await page.goto("/app");
   await page.getByLabel("Folder").selectOption({ label: folderName });
   await page.getByLabel(/URL/i).fill("http://mobile-tabs.fixture.test:3101/success");
@@ -44,6 +45,7 @@ test("nests folder links under the library item", async ({ page }) => {
   await page.goto("/library");
   await page.getByLabel("New folder name").fill(folderName);
   await page.getByRole("button", { name: "Create folder" }).click();
+  await expect(page.locator("a.library-folder-card", { hasText: folderName })).toBeVisible();
   await page.goto("/library");
 
   await page.getByRole("button", { name: "메뉴 열기" }).click();

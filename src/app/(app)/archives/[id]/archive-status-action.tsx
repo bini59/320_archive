@@ -1,39 +1,36 @@
 "use client";
 
-import { useActionState, useCallback } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { retryArchiveAction } from "@/app/actions";
-import { initialArchiveFormState, type ArchiveFormState } from "@/app/archive-form-state";
+import { initialArchiveFormState } from "@/app/archive-form-state";
 import { BILLING_SETTINGS_HREF } from "@/lib/billing/presentation";
-import { isNextRedirectError, queryKeys } from "@/lib/query";
+import { queryKeys } from "@/lib/query";
 
 export function ArchiveStatusAction({ archiveId, retryable }: { archiveId: string; retryable: boolean }) {
   const queryClient = useQueryClient();
-  const retryActionWithInvalidate = useCallback(
-    async (previousState: ArchiveFormState, formData: FormData): Promise<ArchiveFormState> => {
-      let shouldInvalidate = false;
-      try {
-        const nextState = await retryArchiveAction(previousState, formData);
-        if (!nextState || Boolean(nextState.archiveId)) {
-          shouldInvalidate = true;
-        }
-        return nextState;
-      } catch (error) {
-        if (isNextRedirectError(error)) {
-          shouldInvalidate = true;
-        }
-        throw error;
-      } finally {
-        if (shouldInvalidate) {
-          void queryClient.invalidateQueries({ queryKey: queryKeys.archives.detail(archiveId) });
-          void queryClient.invalidateQueries({ queryKey: queryKeys.archives.lists() });
-          void queryClient.invalidateQueries({ queryKey: queryKeys.folders.all });
-        }
-      }
-    },
-    [archiveId, queryClient],
-  );
-  const [state, action, pending] = useActionState(retryActionWithInvalidate, initialArchiveFormState);
+  const [state, action, pending] = useActionState(retryArchiveAction, initialArchiveFormState);
+  const pendingRef = useRef(false);
+
+  useEffect(() => {
+    pendingRef.current = pending;
+  }, [pending]);
+
+  useEffect(() => {
+    return () => {
+      if (!pendingRef.current) return;
+      void queryClient.invalidateQueries({ queryKey: queryKeys.archives.detail(archiveId) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.archives.lists() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.folders.all });
+    };
+  }, [archiveId, queryClient]);
+
+  useEffect(() => {
+    if (!state.archiveId) return;
+    void queryClient.invalidateQueries({ queryKey: queryKeys.archives.detail(archiveId) });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.archives.lists() });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.folders.all });
+  }, [archiveId, queryClient, state.archiveId]);
 
   if (!retryable && !state.error) {
     return <p className="muted" role="status">입력한 URL이나 보관 조건을 확인한 뒤 새 URL로 다시 등록해 주세요.</p>;

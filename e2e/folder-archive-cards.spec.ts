@@ -9,7 +9,7 @@ async function createFolderAndArchive(page: Page) {
   const folderName = `카드 테스트 ${Date.now()}`;
   await page.getByLabel("New folder name").fill(folderName);
   await page.getByRole("button", { name: "Create folder" }).click();
-  const folderCard = page.locator(".library-folder-card", { hasText: folderName });
+  const folderCard = page.locator("a.library-folder-card", { hasText: folderName });
   await expect(folderCard).toBeVisible();
   const folderUrl = await folderCard.getAttribute("href");
 

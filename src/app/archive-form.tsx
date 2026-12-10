@@ -1,15 +1,19 @@
 "use client";
 
-import { useActionState, useCallback, useEffect, useRef, useState } from "react";
+import { useActionState, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { Folder } from "@/lib/archive/types";
-import { isNextRedirectError, queryKeys, useFoldersQuery } from "@/lib/query";
+import { queryKeys, useFoldersQuery } from "@/lib/query";
 import { useUiStore } from "@/stores";
 import { createArchiveAction, retryArchiveAction } from "./actions";
-import { initialArchiveFormState, type ArchiveFormState } from "./archive-form-state";
+import { initialArchiveFormState } from "./archive-form-state";
 import { FolderCreateModal } from "./folder-create-modal";
 import { BILLING_SETTINGS_HREF } from "@/lib/billing/presentation";
+
+const emptySubscribe = () => () => {};
+const getClientHydrated = () => true;
+const getServerHydrated = () => false;
 
 type ArchiveFormProps = {
   folders: Folder[];
@@ -23,6 +27,7 @@ export function ArchiveForm({
   returnTo = null,
 }: ArchiveFormProps) {
   const t = useTranslations("archiveForm");
+  const hydrated = useSyncExternalStore(emptySubscribe, getClientHydrated, getServerHydrated);
   const queryClient = useQueryClient();
   const { data: availableFolders = initialFolders } = useFoldersQuery(initialFolders);
   const [selectedFolderId, setSelectedFolderId] = useState(folderId ?? "");
@@ -31,6 +36,8 @@ export function ArchiveForm({
   const [visibility, setVisibility] = useState<"private" | "public">("private");
   const [folderModalKey, setFolderModalKey] = useState(0);
   const folderSelectRef = useRef<HTMLSelectElement>(null);
+  const submittedFolderRef = useRef<string | null>(null);
+  const pendingRef = useRef(false);
 
   const folderModalOpen = useUiStore((state) => state.activeModal?.type === "create-folder");
   const openModal = useUiStore((state) => state.openModal);
@@ -45,73 +52,50 @@ export function ArchiveForm({
     requestAnimationFrame(() => folderSelectRef.current?.focus());
   }, [closeModal]);
 
-  const createActionWithInvalidate = useCallback(
-    async (previousState: ArchiveFormState, formData: FormData): Promise<ArchiveFormState> => {
-      const submittedFolderId = formData.get("folderId");
-      let shouldInvalidate = false;
-      try {
-        const nextState = await createArchiveAction(previousState, formData);
-        if (!nextState || Boolean(nextState.archiveId)) {
-          shouldInvalidate = true;
-        }
-        return nextState;
-      } catch (error) {
-        if (isNextRedirectError(error)) {
-          shouldInvalidate = true;
-        }
-        throw error;
-      } finally {
-        if (shouldInvalidate) {
-          if (typeof submittedFolderId === "string" && submittedFolderId) {
-            void queryClient.invalidateQueries({ queryKey: queryKeys.folders.archives(submittedFolderId) });
-          }
-          void queryClient.invalidateQueries({ queryKey: queryKeys.archives.lists() });
-        }
-      }
-    },
-    [queryClient],
-  );
-
-  const retryActionWithInvalidate = useCallback(
-    async (previousState: ArchiveFormState, formData: FormData): Promise<ArchiveFormState> => {
-      const submittedArchiveId = formData.get("archiveId");
-      let shouldInvalidate = false;
-      try {
-        const nextState = await retryArchiveAction(previousState, formData);
-        if (!nextState || Boolean(nextState.archiveId)) {
-          shouldInvalidate = true;
-        }
-        return nextState;
-      } catch (error) {
-        if (isNextRedirectError(error)) {
-          shouldInvalidate = true;
-        }
-        throw error;
-      } finally {
-        if (shouldInvalidate) {
-          if (typeof submittedArchiveId === "string" && submittedArchiveId) {
-            void queryClient.invalidateQueries({ queryKey: queryKeys.archives.detail(submittedArchiveId) });
-          }
-          if (selectedFolderId) {
-            void queryClient.invalidateQueries({ queryKey: queryKeys.folders.archives(selectedFolderId) });
-          } else {
-            void queryClient.invalidateQueries({ queryKey: queryKeys.folders.all });
-          }
-          void queryClient.invalidateQueries({ queryKey: queryKeys.archives.lists() });
-        }
-      }
-    },
-    [queryClient, selectedFolderId],
-  );
-
   const [state, formAction, pending] = useActionState(
-    createActionWithInvalidate,
+    createArchiveAction,
     initialArchiveFormState,
   );
   const [retryState, retryAction, retryPending] = useActionState(
-    retryActionWithInvalidate,
+    retryArchiveAction,
     initialArchiveFormState,
   );
+
+  useEffect(() => {
+    pendingRef.current = pending || retryPending;
+  }, [pending, retryPending]);
+
+  useEffect(() => {
+    return () => {
+      if (!pendingRef.current) return;
+      if (submittedFolderRef.current) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.folders.archives(submittedFolderRef.current) });
+      } else {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.folders.all });
+      }
+      void queryClient.invalidateQueries({ queryKey: queryKeys.archives.lists() });
+    };
+  }, [queryClient]);
+
+  useEffect(() => {
+    if (!state.archiveId) return;
+    const targetFolderId = state.formContext?.folderId || submittedFolderRef.current;
+    if (targetFolderId) {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.folders.archives(targetFolderId) });
+    }
+    void queryClient.invalidateQueries({ queryKey: queryKeys.archives.lists() });
+  }, [queryClient, state.archiveId, state.formContext?.folderId]);
+
+  useEffect(() => {
+    if (!retryState.archiveId) return;
+    void queryClient.invalidateQueries({ queryKey: queryKeys.archives.detail(retryState.archiveId) });
+    if (selectedFolderId) {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.folders.archives(selectedFolderId) });
+    } else {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.folders.all });
+    }
+    void queryClient.invalidateQueries({ queryKey: queryKeys.archives.lists() });
+  }, [queryClient, retryState.archiveId, selectedFolderId]);
 
   useEffect(() => {
     if (!state.formContext) return;
@@ -127,6 +111,9 @@ export function ArchiveForm({
         action={formAction}
         aria-busy={pending}
         className="archive-form-fields"
+        onSubmit={() => {
+          submittedFolderRef.current = selectedFolderId || null;
+        }}
       >
         {returnTo ? <input name="returnTo" type="hidden" value={returnTo} /> : null}
         <div className="form-row folder-picker-row archive-form-folder">
@@ -136,7 +123,7 @@ export function ArchiveForm({
               aria-describedby="archive-folder-error"
               aria-invalid={state.folderError ? true : undefined}
               className="input"
-              disabled={pending}
+              disabled={!hydrated || pending}
               id="archive-folder"
               name="folderId"
               onChange={(event) => {
@@ -168,7 +155,7 @@ export function ArchiveForm({
           <label className="field-label" htmlFor="archive-visibility">{t("visibilityLabel")}</label>
           <select
             className="input"
-            disabled={pending}
+            disabled={!hydrated || pending}
             id="archive-visibility"
             name="visibility"
             onChange={(event) => setVisibility(event.target.value === "public" ? "public" : "private")}
@@ -194,12 +181,12 @@ export function ArchiveForm({
             name="url"
             placeholder="https://example.com/article"
             required
-            disabled={pending}
+            disabled={!hydrated || pending}
             onChange={(event) => setUrl(event.target.value)}
             value={url}
             type="url"
           />
-          <button aria-describedby={pending ? "archive-pending-status" : undefined} className="btn btn-primary" disabled={pending} type="submit">
+          <button aria-describedby={pending ? "archive-pending-status" : undefined} className="btn btn-primary" disabled={!hydrated || pending} type="submit">
             {pending ? t("submitting") : t("submit")}
           </button>
         </div>
@@ -260,7 +247,7 @@ export function ArchiveForm({
             maxLength={329}
             name="tags"
             placeholder={t("tagsPlaceholder")}
-            disabled={pending}
+            disabled={!hydrated || pending}
             onChange={(event) => setTags(event.target.value)}
             value={tags}
             type="text"

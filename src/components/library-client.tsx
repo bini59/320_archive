@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -10,6 +10,10 @@ import type { Folder } from "@/lib/archive/types";
 import { BILLING_SETTINGS_HREF } from "@/lib/billing/presentation";
 import { ApiError, useCreateFolderMutation, useFoldersQuery } from "@/lib/query";
 
+const emptySubscribe = () => () => {};
+const getClientHydrated = () => true;
+const getServerHydrated = () => false;
+
 export function LibraryClient({
   initialFolders,
   returnTo,
@@ -17,6 +21,7 @@ export function LibraryClient({
   initialFolders: Folder[];
   returnTo?: string;
 }) {
+  const hydrated = useSyncExternalStore(emptySubscribe, getClientHydrated, getServerHydrated);
   const router = useRouter();
   const t = useTranslations("library");
   const { data: folders = initialFolders } = useFoldersQuery(initialFolders);
@@ -62,7 +67,7 @@ export function LibraryClient({
               <input
                 aria-invalid={error ? true : undefined}
                 className="input"
-                disabled={createFolder.isPending}
+                disabled={!hydrated || createFolder.isPending}
                 maxLength={100}
                 name="name"
                 onChange={(event) => setName(event.target.value)}
@@ -71,7 +76,7 @@ export function LibraryClient({
                 value={name}
               />
             </label>
-            <button className="btn" disabled={createFolder.isPending} type="submit">
+            <button className="btn" disabled={!hydrated || createFolder.isPending} type="submit">
               {t("createFolder")}
             </button>
           </form>

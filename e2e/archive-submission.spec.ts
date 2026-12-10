@@ -5,11 +5,13 @@ test.beforeEach(async ({ request }) => {
 });
 
 async function submit(page: Page, url: string) {
+  const folderName = `E2E ${Date.now()}-${Math.random()}`;
   await page.goto("/library");
-  await page.getByLabel(/New folder name/).fill(`E2E ${Date.now()}-${Math.random()}`);
+  await page.getByLabel(/New folder name/).fill(folderName);
   await page.getByRole("button", { name: "Create folder" }).click();
+  await expect(page.locator("a.library-folder-card", { hasText: folderName })).toBeVisible();
   await page.goto("/app");
-  await page.getByLabel(/Folder/).selectOption({ index: 1 });
+  await page.getByLabel(/Folder/).selectOption({ label: folderName });
   await page.getByLabel(/URL/i).fill(url);
   await page.getByRole("button", { name: /Add Archive|아카이브 추가/ }).click();
   await expect(page).toHaveURL(/\/archives\/[0-9a-f-]{36}$/);
