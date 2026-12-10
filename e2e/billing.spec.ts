@@ -237,6 +237,7 @@ test.describe("billing, webhooks, and plan quotas", () => {
 
     await page.goto("/app");
     await page.getByLabel(/Folder|보관 폴더/).selectOption({ label: "프로 폴더 4" });
+    await page.getByLabel(/Visibility|공개 설정/).selectOption("public");
     await page.getByLabel(/URL/i).fill(`http://billing.fixture.test:3101/success?user=${userId}`);
     await page.getByRole("button", { name: /Add Archive|아카이브 추가/ }).click();
     await expect(page).toHaveURL(/\/archives\/[0-9a-f-]{36}$/);
