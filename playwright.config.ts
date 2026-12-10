@@ -45,6 +45,11 @@ export default defineConfig({
       ARCHIVE_ASSET_TOTAL_MAX_BYTES: "8192",
       ARCHIVE_ASSET_TIMEOUT_MS: "3000",
       ARCHIVE_RENDERED_MAX_REQUESTS: "100",
+      POLAR_ACCESS_TOKEN: "polar_oat_e2e_test_token",
+      POLAR_WEBHOOK_SECRET: "whsec_Z2VuZXJhdGVkX2UyZV9wb2xhcl93ZWJob29rX3NlY3JldA==",
+      POLAR_ENVIRONMENT: "sandbox",
+      POLAR_PRO_MONTHLY_PRODUCT_ID: "prod_e2e_pro_monthly",
+      POLAR_PRO_YEARLY_PRODUCT_ID: "prod_e2e_pro_yearly",
     },
   }],
 });
