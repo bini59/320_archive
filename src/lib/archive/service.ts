@@ -2,7 +2,7 @@ import { resolveArchiveConfig, type ArchiveConfigInput } from "./config";
 import { SqliteArchiveRepository } from "./database";
 import { SafeAssetFetcher } from "./asset-fetcher";
 import { BrowserCaptureClient } from "./browser-capture";
-import { CaptureError } from "./fetcher";
+import { CaptureError, SafeCaptureClient } from "./fetcher";
 import { discoverAssetCandidates, rewriteAssetReferences } from "./assets";
 import { extractHtmlMetadata } from "./html";
 import { ImmediateSemaphore } from "./limiter";
@@ -10,6 +10,8 @@ import { createReadableHtml, extractReadableText } from "./readable";
 import { LocalSnapshotStore } from "./storage";
 import {
   CAPTURE_FAILURE_MESSAGES,
+  PLAN_LIMIT_MESSAGES,
+  PlanLimitError,
   type Archive,
   type ArchiveCreationResult,
   type ArchiveDeletionOutcome,
@@ -46,31 +48,53 @@ export class ArchiveService {
     private readonly budget: { windowMs: number; maxSubmissions: number; maxStoredBytes: number; reserveBytes: number; timeoutMs: number },
     private readonly assetFetcher?: AssetFetcher,
     private readonly assetLimits = { maxCount: 20, maxBytes: 50 * 1024 * 1024, timeoutMs: 10_000 },
+    private readonly httpCapture?: CaptureClient,
   ) {}
+
+  private assertArchiveQuota(entitlement: UserEntitlement) {
+    const { limits, usage, plan } = entitlement;
+    if (limits.maxArchives !== null && usage.archiveCount >= limits.maxArchives) {
+      throw new PlanLimitError("plan_archive_limit", PLAN_LIMIT_MESSAGES.plan_archive_limit, plan === "free");
+    }
+    if (usage.storedBytes >= limits.maxStorageBytes) {
+      const message = plan === "free"
+        ? PLAN_LIMIT_MESSAGES.plan_storage_limit
+        : "플랜 저장 용량 한도에 도달했습니다. 기존 아카이브를 정리한 뒤 다시 시도해 주세요.";
+      throw new PlanLimitError("plan_storage_limit", message, plan === "free");
+    }
+  }
 
   async create(originalUrl: string, tagsInput = "", ownerId?: string, folderId: string | null = null, visibility: "private" | "public" = "private"): Promise<ArchiveCreationResult> {
     if (process.env.NODE_ENV === "production" && !ownerId) throw new TypeError("Archive owner is required");
     const normalizedUrl = normalizeArchiveUrl(originalUrl);
     const tags = parseTags(tagsInput);
+    const effectiveOwnerId = ownerId ?? "e2e";
+    const existing = this.repository.findOwnedByNormalizedUrl(effectiveOwnerId, normalizedUrl);
+    const entitlement = this.getUserEntitlement(effectiveOwnerId);
+    if (!existing || existing.status === "failed") {
+      this.assertArchiveQuota(entitlement);
+    }
     const result = this.repository.createOrGet({ ownerId, folderId, visibility: ownerId ? visibility : (process.env.NODE_ENV === "production" ? "private" : "public"), originalUrl, normalizedUrl, tags });
     if (!result.created) return result;
 
-    return { archive: await this.captureArchive(result.archive, tags), created: true };
+    return { archive: await this.captureArchive(result.archive, tags, entitlement), created: true };
   }
 
   async retry(ownerId: string, id: string): Promise<ArchiveRetryResult | null> {
     const current = this.repository.findOwnedById(ownerId, id);
     if (!current) return null;
     if (current.status !== "failed" || !isRetryableCaptureFailure(current.failureCode)) return { archive: current, started: false };
+    const entitlement = this.getUserEntitlement(ownerId);
+    this.assertArchiveQuota(entitlement);
     const claimed = this.repository.claimRetry(ownerId, id);
     if (!claimed) {
       const latest = this.repository.findOwnedById(ownerId, id);
       return latest ? { archive: latest, started: false } : null;
     }
-    return { archive: await this.captureArchive(claimed, claimed.tags), started: true };
+    return { archive: await this.captureArchive(claimed, claimed.tags, entitlement), started: true };
   }
 
-  private async captureArchive(archive: Archive, tags: Archive["tags"]): Promise<Archive> {
+  private async captureArchive(archive: Archive, tags: Archive["tags"], entitlement: UserEntitlement): Promise<Archive> {
     const release = this.limiter.tryAcquire();
     if (!release) return this.fail(archive.id, "overloaded");
     const reservation = this.repository.reserveBudget(this.budget);
@@ -79,15 +103,25 @@ export class ArchiveService {
       return this.fail(archive.id, "rate_limited");
     }
 
+    const renderedEnabled = entitlement.limits.renderedCaptureEnabled;
+    const maxAssetBytes = Math.min(this.assetLimits.maxBytes, entitlement.limits.maxAssetTotalBytes);
+    const captureClient = renderedEnabled ? this.capture : (this.httpCapture ?? this.capture);
+
     try {
-      const page = await this.capture.capture(archive.normalizedUrl, undefined, { archiveId: archive.id });
+      const page = await captureClient.capture(archive.normalizedUrl, undefined, {
+        archiveId: archive.id,
+        renderedCaptureEnabled: renderedEnabled,
+        maxAssetTotalBytes: maxAssetBytes,
+      });
       const meta = extractHtmlMetadata(page.bytes);
       const source = new TextDecoder().decode(page.bytes);
-      const assets = page.renderedAssets ?? await this.captureLegacyAssets(source, page.finalUrl);
+      const assets = renderedEnabled && page.renderedAssets
+        ? page.renderedAssets
+        : await this.captureLegacyAssets(source, page.finalUrl, maxAssetBytes);
       const assetBytes = assets.reduce((total, asset) => total + asset.bytes.byteLength, 0);
       const rewritten = Buffer.from(rewriteAssetReferences(source, page.finalUrl, archive.id, assets));
       const readable = createReadableHtml(rewritten);
-      const rendered = page.rendered ?? null;
+      const rendered = renderedEnabled ? (page.rendered ?? null) : null;
       const snapshot = {
         ...meta,
         capturedAt: new Date().toISOString(),
@@ -100,12 +134,23 @@ export class ArchiveService {
       await this.store.read(archive.id, "readable");
       if (rendered) await this.store.read(archive.id, "rendered");
       for (const asset of manifest.assets) await this.store.readAsset(archive.id, asset.key);
+      const storedByteLength = manifest.storedByteLength ?? page.bytes.byteLength + assetBytes + (rendered?.byteLength ?? 0);
+      const currentUsage = this.repository.getUserUsage(archive.ownerId);
+      if (currentUsage.storedBytes + storedByteLength > entitlement.limits.maxStorageBytes) {
+        reservation.release();
+        await this.store.cleanup(archive.id);
+        this.fail(archive.id, "quota_exceeded");
+        const message = entitlement.plan === "free"
+          ? PLAN_LIMIT_MESSAGES.plan_storage_limit
+          : "플랜 저장 용량 한도에 도달했습니다. 기존 아카이브를 정리한 뒤 다시 시도해 주세요.";
+        throw new PlanLimitError("plan_storage_limit", message, entitlement.plan === "free");
+      }
       const saved = reservation.finalizeSaved({
         archiveId: archive.id,
         snapshot,
         indexText: extractReadableText(readable),
         tags,
-        byteLength: manifest.storedByteLength ?? page.bytes.byteLength + assetBytes + (rendered?.byteLength ?? 0),
+        byteLength: storedByteLength,
       });
       if (!saved) {
         await this.store.cleanup(archive.id);
@@ -113,6 +158,7 @@ export class ArchiveService {
       }
       return saved;
     } catch (error) {
+      if (error instanceof PlanLimitError) throw error;
       reservation.release();
       await this.store.cleanup(archive.id).catch(() => undefined);
       const code: CaptureFailureCode = error instanceof CaptureError ? error.code : "capture_failed";
@@ -122,8 +168,9 @@ export class ArchiveService {
     }
   }
 
-  private async captureLegacyAssets(source: string, finalUrl: string): Promise<Awaited<ReturnType<AssetFetcher["fetch"]>>[]> {
+  private async captureLegacyAssets(source: string, finalUrl: string, maxBytes = this.assetLimits.maxBytes): Promise<Awaited<ReturnType<AssetFetcher["fetch"]>>[]> {
     if (!this.assetFetcher) return [];
+    const effectiveMaxBytes = Math.min(this.assetLimits.maxBytes, maxBytes);
     const assets: Awaited<ReturnType<AssetFetcher["fetch"]>>[] = [];
     const assetController = new AbortController();
     const assetDeadline = setTimeout(() => assetController.abort(), this.assetLimits.timeoutMs);
@@ -137,7 +184,7 @@ export class ArchiveService {
             ? asset.mimeType.startsWith("image/")
             : asset.mimeType === "application/pdf" || asset.mimeType === "text/plain";
           if (!compatible) continue;
-          if (assetBytes + asset.bytes.byteLength > this.assetLimits.maxBytes) break;
+          if (assetBytes + asset.bytes.byteLength > effectiveMaxBytes) break;
           assets.push(asset);
           assetBytes += asset.bytes.byteLength;
         } catch {
@@ -153,7 +200,13 @@ export class ArchiveService {
   listPublic(query: PublicArchiveQuery = {}): PublicArchiveResult { return this.repository.listPublic(query); }
   syncUser(identity: { userId: string; email: string | null; name: string | null; avatarUrl: string | null; membership: { role: string; status: string } | null }) { return this.repository.upsertUser({ id: identity.userId, email: identity.email, name: identity.name, avatarUrl: identity.avatarUrl, membershipRole: identity.membership?.role ?? null, membershipStatus: identity.membership?.status ?? null }); }
   listFolders(ownerId: string) { return this.repository.listFolders(ownerId); }
-  createFolder(ownerId: string, name: string) { return this.repository.createFolder(ownerId, name); }
+  createFolder(ownerId: string, name: string) {
+    const entitlement = this.getUserEntitlement(ownerId);
+    if (entitlement.limits.maxFolders !== null && entitlement.usage.folderCount >= entitlement.limits.maxFolders) {
+      throw new PlanLimitError("plan_folder_limit", PLAN_LIMIT_MESSAGES.plan_folder_limit, entitlement.plan === "free");
+    }
+    return this.repository.createFolder(ownerId, name);
+  }
   renameFolder(ownerId: string, id: string, name: string) { return this.repository.renameFolder(ownerId, id, name); }
   deleteFolder(ownerId: string, id: string) { return this.repository.deleteFolder(ownerId, id); }
   // 321_auth 탈퇴 반영: 스냅샷 파일을 먼저 지우고 DB 행을 지운다. 중간에 실패해도 ack 전이라 다음 동기화에서 다시 시도된다.
@@ -243,16 +296,18 @@ export class ArchiveService {
 
   close() {
     void this.capture.close?.();
+    void this.httpCapture?.close?.();
     this.repository.close();
   }
 }
 
-export interface ArchiveServiceDependencies { capture?: CaptureClient; assetFetcher?: AssetFetcher }
+export interface ArchiveServiceDependencies { capture?: CaptureClient; httpCapture?: CaptureClient; assetFetcher?: AssetFetcher }
 
 export function createArchiveService(input: ArchiveConfigInput = {}, dependencies: ArchiveServiceDependencies = {}): ArchiveService {
   const config = resolveArchiveConfig(input);
   const assetFetcher = dependencies.assetFetcher ?? new SafeAssetFetcher({ ...config, maxBytes: config.assetMaxBytes, timeoutMs: config.assetTimeoutMs });
   const capture = dependencies.capture ?? new BrowserCaptureClient({ ...config, assetFetcher });
+  const httpCapture = dependencies.httpCapture ?? dependencies.capture ?? new SafeCaptureClient(config);
   return new ArchiveService(
     new SqliteArchiveRepository(config.databasePath),
     new LocalSnapshotStore(config.archiveRoot),
@@ -267,6 +322,7 @@ export function createArchiveService(input: ArchiveConfigInput = {}, dependencie
     },
     assetFetcher,
     { maxCount: config.assetMaxCount, maxBytes: config.assetTotalMaxBytes, timeoutMs: config.assetTimeoutMs },
+    httpCapture,
   );
 }
 
@@ -286,6 +342,7 @@ export function getArchiveService() {
       return { address: "127.0.0.1", family: 4 as const };
     };
     const assetFetcher = new SafeAssetFetcher({ ...config, maxBytes: config.assetMaxBytes, timeoutMs: config.assetTimeoutMs, resolver, connectionAddress });
+    const httpCapture = new SafeCaptureClient({ ...config, resolver, connectionAddress });
     const capture = new BrowserCaptureClient({
       ...config,
       resolver,
@@ -293,7 +350,13 @@ export function getArchiveService() {
       assetFetcher,
       browserHostResolverRules: "MAP *.fixture.test 127.0.0.1",
     });
-    defaultService = createArchiveService(config, { capture, assetFetcher });
+    defaultService = createArchiveService(config, { capture, httpCapture, assetFetcher });
+    if (process.env.ARCHIVE_E2E_PLAN !== "free") {
+      defaultService.syncUser({ userId: "e2e", email: null, name: "E2E", avatarUrl: null, membership: { role: "member", status: "active" } });
+      if (!defaultService.getSubscription("e2e")) {
+        defaultService.upsertSubscription({ userId: "e2e", plan: "pro", status: "active" });
+      }
+    }
   }
   return defaultService ??= createArchiveService();
 }
