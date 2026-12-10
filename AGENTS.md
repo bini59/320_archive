@@ -7,7 +7,7 @@
 - Next.js 16 / React 19 / TypeScript 7 / pnpm
 - Tailwind CSS v4 + `src/app/globals.css`의 자체 디자인 토큰 (2A 스타일)
 - SQLite via Node.js built-in `node:sqlite`
-- 기존 Docker 환경에 배포하고, 외부 Cloudflare Tunnel이 서비스로 라우팅한다.
+- Oracle k3s(`archive` namespace)에 Flux GitOps(`bini59/homelab`)로 배포하고, Cloudflare Tunnel(`oracle-k3s`)이 서비스로 라우팅한다.
 
 ## Development flow
 
@@ -25,8 +25,11 @@
 
 ## Deployment
 
-- 배포 대상은 기존 Docker 환경이며, Cloudflare Tunnel 컨테이너가 애플리케이션으로 라우팅한다.
-- Tunnel ingress/도메인 라우팅은 운영자가 별도로 구성한다. 애플리케이션 초기화 단계에서 임의의 Tunnel 설정이나 배포 자동화는 만들지 않는다.
+- 브랜치·CI/CD 흐름은 `staging -> main`을 따른다.
+  - PR 및 `staging` push: `.github/workflows/validate.yml` (`ubuntu-24.04-arm`, `**/*.md`·`docs/**` 제외)이 `pnpm install --frozen-lockfile`, `lint`, `typecheck`, 단위·통합 테스트, Playwright E2E, `pnpm build`, Docker build, 컨테이너 `/health/ready` 및 Chromium 실행 smoke를 검증한다.
+  - `staging -> main` 승격 후 `main` push: `.github/workflows/cd.yml`이 ARM64 이미지를 GHCR(`ghcr.io/bini59/320_archive:sha-<commit>-<ts>`, `latest`)에 발행한다.
+- 운영 배포는 Oracle k3s의 `archive` namespace(Deployment `archive`, RWO PVC `data`를 `/data`에 마운트)이며, GitOps 저장소 `bini59/homelab`(`apps/archive`)의 Flux ImagePolicy가 최신 `sha-<commit>-<ts>` 태그를 자동 롤아웃한다.
+- 외부 노출은 Cloudflare Tunnel(`oracle-k3s`)에서 `http://archive.archive.svc.cluster.local:3000`으로 연결한다. Tunnel ingress/도메인 라우팅과 k3s Secret(`archive/env`, `ghcr-pull`)은 운영자가 별도로 구성하며, 애플리케이션 저장소에 임의의 Tunnel 설정이나 직접 배포 자동화는 만들지 않는다.
 
 <!-- BEGIN:nextjs-agent-rules -->
 # This is NOT the Next.js you know

@@ -1,6 +1,12 @@
-name: CI verification
+name: Validate
 
 on:
+  push:
+    branches:
+      - staging
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
   pull_request:
     paths-ignore:
       - '**/*.md'
@@ -8,6 +14,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   verify:
@@ -26,19 +36,19 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
       - run: pnpm build
-      - run: docker build -t 320-archive:ci .
+      - run: docker build -t 320-archive:validate .
       - name: Smoke-test the production image and Chromium
         shell: bash
         run: |
           set -euo pipefail
-          container_id="$(docker run -d --name 320-archive-ci \
+          container_id="$(docker run -d --name 320-archive-validate \
             -e ARCHIVE_DATABASE_PATH=/data/archive.db \
             -e ARCHIVE_STORAGE_ROOT=/data/archives \
             -e AUTH_ORIGIN=https://auth.bini59.dev \
             -e CLIENT_ID=archive \
             -e APP_ORIGIN=https://archive.bini59.dev \
             --tmpfs /data:rw,mode=1777 \
-            320-archive:ci)"
+            320-archive:validate)"
           cleanup() {
             docker rm -f "$container_id" >/dev/null 2>&1 || true
           }
