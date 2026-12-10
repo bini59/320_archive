@@ -88,6 +88,11 @@ export function FolderCreateModal({ open, onClose, onCreated }: FolderCreateModa
           />
         </label>
         <p aria-live="polite" className="folder-modal-error" id="new-folder-error">{state.error}</p>
+        {state.upgradeRequired ? (
+          <p className="dim text-xs" role="status">
+            Pro 플랜으로 업그레이드하면 폴더를 무제한으로 만들 수 있습니다.
+          </p>
+        ) : null}
         <div className="folder-modal-actions">
           <button className="btn btn-ghost" onClick={onClose} type="button">취소</button>
           <button className="btn btn-primary" disabled={pending} type="submit">{pending ? "만드는 중…" : "폴더 만들기"}</button>

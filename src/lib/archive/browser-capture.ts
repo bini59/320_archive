@@ -68,6 +68,10 @@ export class BrowserCaptureClient implements CaptureClient {
   async capture(input: string, signal?: AbortSignal, captureContext?: CaptureContext): Promise<CapturedPage> {
     if (!captureContext?.archiveId) throw new Error("archive id is required for rendered capture");
     if (signal?.aborted) throw signal.reason instanceof CaptureError ? signal.reason : new CaptureError("timeout");
+    const assetTotalMaxBytes = Math.min(
+      this.options.assetTotalMaxBytes,
+      captureContext.maxAssetTotalBytes ?? this.options.assetTotalMaxBytes,
+    );
     const browser = await this.getBrowser();
     const context = await browser.newContext({ serviceWorkers: "block" });
     let page: Page | undefined;
@@ -98,7 +102,7 @@ export class BrowserCaptureClient implements CaptureClient {
         return;
       }
       const body = await response.body();
-      if (body.byteLength > this.options.assetMaxBytes || resourceBytes + body.byteLength > this.options.assetTotalMaxBytes) {
+      if (body.byteLength > this.options.assetMaxBytes || resourceBytes + body.byteLength > assetTotalMaxBytes) {
         return;
       }
       if (!matchesAssetSignature(mime, body)) return;
@@ -210,7 +214,7 @@ export class BrowserCaptureClient implements CaptureClient {
       const attachments = await this.captureAttachments(
         details.attachmentUrls,
         remaining(),
-        Math.max(0, this.options.assetTotalMaxBytes - resourceBytes),
+        Math.max(0, assetTotalMaxBytes - resourceBytes),
         signal,
       );
       const built = buildRenderedAssets({
@@ -325,7 +329,7 @@ export class BrowserCaptureClient implements CaptureClient {
       const rendered = Buffer.from(`<!doctype html>${renderedText}`);
       const storedAssets = built.assets;
       const storedAssetBytes = storedAssets.reduce((total, asset) => total + asset.bytes.byteLength, 0);
-      if (rendered.byteLength > this.options.renderedMaxBytes || storedAssetBytes > this.options.assetTotalMaxBytes) throw new CaptureError("too_large");
+      if (rendered.byteLength > this.options.renderedMaxBytes || storedAssetBytes > assetTotalMaxBytes) throw new CaptureError("too_large");
       return { bytes: original, finalUrl: navigation.url(), contentType: navigationType, rendered, renderedAssets: storedAssets };
     } catch (error) {
       if (timedOut || signal?.aborted) throw new CaptureError("timeout");
