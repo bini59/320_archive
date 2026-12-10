@@ -72,8 +72,10 @@ export interface ArchiveRepository {
   completeFileCleanup(id: string): void;
   reserveBudget(input: { windowMs: number; maxSubmissions: number; maxStoredBytes: number; reserveBytes: number; timeoutMs: number }): BudgetReservation | null;
   getSubscription(userId: string): Subscription | null;
+  findSubscriptionByPolarCustomerId(polarCustomerId: string): Subscription | null;
   upsertSubscription(input: UpsertSubscriptionInput): Subscription;
   recordWebhookEventIfNew(eventId: string, eventType: string): boolean;
+  runWebhookTransaction<T>(eventId: string, eventType: string, work: () => T): { duplicate: true } | { duplicate: false; result: T };
   getUserUsage(ownerId: string): UserUsage;
   close(): void;
 }

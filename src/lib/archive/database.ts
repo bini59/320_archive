@@ -67,6 +67,7 @@ export class SqliteArchiveRepository implements ArchiveRepository {
         CREATE INDEX IF NOT EXISTS archive_tags_by_tag ON archive_tags(tag_id,archive_id);
         CREATE TABLE IF NOT EXISTS archive_file_cleanups(archive_id TEXT PRIMARY KEY,requested_at TEXT NOT NULL) STRICT;
         CREATE TABLE IF NOT EXISTS subscriptions(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,plan TEXT NOT NULL CHECK(plan IN ('free','pro')),billing_interval TEXT CHECK(billing_interval IN ('month','year')),status TEXT NOT NULL CHECK(status IN ('active','trialing','past_due','canceled','revoked','incomplete','none')),polar_customer_id TEXT,polar_subscription_id TEXT UNIQUE,polar_product_id TEXT,current_period_end TEXT,cancel_at_period_end INTEGER NOT NULL DEFAULT 0 CHECK(cancel_at_period_end IN (0,1)),updated_at TEXT NOT NULL) STRICT;
+        CREATE INDEX IF NOT EXISTS subscriptions_polar_customer ON subscriptions(polar_customer_id);
         CREATE TABLE IF NOT EXISTS billing_webhook_events(event_id TEXT PRIMARY KEY,event_type TEXT NOT NULL,received_at TEXT NOT NULL) STRICT;
       `);
       // v6: 삭제 시 저장 용량을 정확히 되돌리려고 아카이브별 저장 바이트(storage_budget 에 더한 값)를 기록한다.
@@ -187,6 +188,11 @@ export class SqliteArchiveRepository implements ArchiveRepository {
     return row ? subscription(row) : null;
   }
 
+  findSubscriptionByPolarCustomerId(polarCustomerId: string): Subscription | null {
+    const row = this.database.prepare("SELECT * FROM subscriptions WHERE polar_customer_id=?").get(polarCustomerId) as Row | undefined;
+    return row ? subscription(row) : null;
+  }
+
   upsertSubscription(input: UpsertSubscriptionInput): Subscription {
     const updatedAt = input.updatedAt ?? new Date().toISOString();
     this.database.prepare(`
@@ -222,6 +228,15 @@ export class SqliteArchiveRepository implements ArchiveRepository {
       .prepare("INSERT OR IGNORE INTO billing_webhook_events(event_id,event_type,received_at) VALUES(?,?,?)")
       .run(eventId, eventType, new Date().toISOString());
     return Number(result.changes) === 1;
+  }
+
+  runWebhookTransaction<T>(eventId: string, eventType: string, work: () => T): { duplicate: true } | { duplicate: false; result: T } {
+    return this.transaction(() => {
+      if (!this.recordWebhookEventIfNew(eventId, eventType)) {
+        return { duplicate: true as const };
+      }
+      return { duplicate: false as const, result: work() };
+    });
   }
 
   getUserUsage(ownerId: string): UserUsage {

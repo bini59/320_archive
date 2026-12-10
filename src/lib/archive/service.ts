@@ -38,6 +38,9 @@ import {
   type UserEntitlement,
   type UserUsage,
 } from "../billing/plans";
+import { cancelPolarSubscription } from "../billing/polar";
+
+const ACTIVE_POLAR_SUBSCRIPTION_STATUSES = new Set(["active", "trialing", "past_due"]);
 
 export class ArchiveService {
   constructor(
@@ -49,6 +52,7 @@ export class ArchiveService {
     private readonly assetFetcher?: AssetFetcher,
     private readonly assetLimits = { maxCount: 20, maxBytes: 50 * 1024 * 1024, timeoutMs: 10_000 },
     private readonly httpCapture?: CaptureClient,
+    private readonly cancelSubscription: (polarSubscriptionId: string) => Promise<void> = cancelPolarSubscription,
   ) {}
 
   private assertArchiveQuota(entitlement: UserEntitlement) {
@@ -209,9 +213,24 @@ export class ArchiveService {
   }
   renameFolder(ownerId: string, id: string, name: string) { return this.repository.renameFolder(ownerId, id, name); }
   deleteFolder(ownerId: string, id: string) { return this.repository.deleteFolder(ownerId, id); }
-  // 321_auth 탈퇴 반영: 스냅샷 파일을 먼저 지우고 DB 행을 지운다. 중간에 실패해도 ack 전이라 다음 동기화에서 다시 시도된다.
+  // 321_auth 탈퇴 반영: 활성 Polar 구독이 있으면 취소를 시도하고(실패해도 경고 로그만 남기고 계속 진행),
+  // 스냅샷 파일을 지운 뒤 DB 행을 지운다. 파일/DB 정리가 실패하면 ack 전이라 다음 동기화에서 다시 시도된다.
   // ponytail: storage_budget.used_bytes 는 되돌리지 않는다(아카이브별 저장 바이트를 따로 기록하지 않음). 한도가 문제되면 디스크 기준 재계산을 추가.
-  async deleteUser(id: string) { for (const archive of this.repository.listOwned(id)) await this.store.cleanup(archive.id); this.repository.deleteUser(id); }
+  async deleteUser(id: string) {
+    const subscription = this.repository.getSubscription(id);
+    if (subscription?.polarSubscriptionId && ACTIVE_POLAR_SUBSCRIPTION_STATUSES.has(subscription.status)) {
+      try {
+        await this.cancelSubscription(subscription.polarSubscriptionId);
+      } catch (error) {
+        console.warn(
+          `failed to cancel Polar subscription ${subscription.polarSubscriptionId} for user ${id}:`,
+          error instanceof Error ? error.message : "unknown error",
+        );
+      }
+    }
+    for (const archive of this.repository.listOwned(id)) await this.store.cleanup(archive.id);
+    this.repository.deleteUser(id);
+  }
   setVisibility(ownerId: string, id: string, visibility: "private" | "public") { return this.repository.setVisibility(ownerId, id, visibility); }
 
   // 관리자 작업: 권한 확인은 호출하는 서버 액션이 맡는다(src/lib/admin.ts).
@@ -283,9 +302,14 @@ export class ArchiveService {
     return { archive, stored: await this.store.readAsset(id, key) };
   }
 
+  findUser(id: string) { return this.repository.findUser(id); }
   getSubscription(userId: string): Subscription | null { return this.repository.getSubscription(userId); }
+  findSubscriptionByPolarCustomerId(polarCustomerId: string): Subscription | null { return this.repository.findSubscriptionByPolarCustomerId(polarCustomerId); }
   upsertSubscription(input: UpsertSubscriptionInput): Subscription { return this.repository.upsertSubscription(input); }
   recordWebhookEventIfNew(eventId: string, eventType: string): boolean { return this.repository.recordWebhookEventIfNew(eventId, eventType); }
+  runWebhookTransaction<T>(eventId: string, eventType: string, work: () => T): { duplicate: true } | { duplicate: false; result: T } {
+    return this.repository.runWebhookTransaction(eventId, eventType, work);
+  }
   getUserUsage(ownerId: string): UserUsage { return this.repository.getUserUsage(ownerId); }
   getUserEntitlement(userId: string, now?: Date | number): UserEntitlement {
     const subscription = this.repository.getSubscription(userId);
@@ -301,7 +325,12 @@ export class ArchiveService {
   }
 }
 
-export interface ArchiveServiceDependencies { capture?: CaptureClient; httpCapture?: CaptureClient; assetFetcher?: AssetFetcher }
+export interface ArchiveServiceDependencies {
+  capture?: CaptureClient;
+  httpCapture?: CaptureClient;
+  assetFetcher?: AssetFetcher;
+  cancelSubscription?: (polarSubscriptionId: string) => Promise<void>;
+}
 
 export function createArchiveService(input: ArchiveConfigInput = {}, dependencies: ArchiveServiceDependencies = {}): ArchiveService {
   const config = resolveArchiveConfig(input);
@@ -323,6 +352,7 @@ export function createArchiveService(input: ArchiveConfigInput = {}, dependencie
     assetFetcher,
     { maxCount: config.assetMaxCount, maxBytes: config.assetTotalMaxBytes, timeoutMs: config.assetTimeoutMs },
     httpCapture,
+    dependencies.cancelSubscription,
   );
 }
 
