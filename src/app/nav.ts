@@ -1,7 +1,10 @@
 export function activeNavId(pathname: string): string {
-  if (pathname === "/app" || pathname.startsWith("/app/") || pathname === "/") return "register";
-  if (pathname === "/archives" || pathname.startsWith("/archives/")) return "archives";
-  if (pathname === "/settings") return "settings";
-  const folder = /^\/library\/([^/]+)/.exec(pathname);
-  return folder ? `folder:${folder[1]}` : "library";
+  const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  if (normalized === "/app" || normalized.startsWith("/app/") || normalized === "/") return "register";
+  if (normalized === "/archives" || normalized.startsWith("/archives/")) return "archives";
+  if (normalized === "/settings" || normalized.startsWith("/settings/")) return "settings";
+  const folder = /^\/library\/([^/]+)/.exec(normalized);
+  if (folder) return `folder:${folder[1]}`;
+  if (normalized === "/library") return "library";
+  return "";
 }

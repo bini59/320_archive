@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef } from "react";
+import { useTranslations } from "next-intl";
 import { createFolderModalAction } from "./actions";
 import { initialFolderFormState } from "./folder-form-state";
 
@@ -11,6 +12,7 @@ type FolderCreateModalProps = {
 };
 
 export function FolderCreateModal({ open, onClose, onCreated }: FolderCreateModalProps) {
+  const t = useTranslations("folderModal");
   const [state, formAction, pending] = useActionState(
     async (_previousState: typeof initialFolderFormState, formData: FormData) => createFolderModalAction(formData),
     initialFolderFormState,
@@ -53,7 +55,7 @@ export function FolderCreateModal({ open, onClose, onCreated }: FolderCreateModa
 
   return (
     <div
-      aria-label="새 폴더 만들기"
+      aria-label={t("dialogLabel")}
       aria-modal="true"
       className="folder-modal-backdrop"
       onClick={onClose}
@@ -69,13 +71,13 @@ export function FolderCreateModal({ open, onClose, onCreated }: FolderCreateModa
         <input name="modal" type="hidden" value="true" />
         <div className="folder-modal-head">
           <div>
-            <p className="section-label">사이트 등록</p>
-            <h2>새 폴더 만들기</h2>
+            <p className="section-label">{t("sectionLabel")}</p>
+            <h2>{t("title")}</h2>
           </div>
-          <button aria-label="폴더 만들기 닫기" className="btn btn-ghost btn-sm" onClick={onClose} type="button">닫기</button>
+          <button aria-label={t("closeAria")} className="btn btn-ghost btn-sm" onClick={onClose} type="button">{t("close")}</button>
         </div>
         <label className="field" htmlFor="new-folder-name">
-          <span className="field-label">폴더 이름</span>
+          <span className="field-label">{t("nameLabel")}</span>
           <input
             aria-describedby="new-folder-error"
             aria-invalid={state.error ? true : undefined}
@@ -83,14 +85,14 @@ export function FolderCreateModal({ open, onClose, onCreated }: FolderCreateModa
             id="new-folder-name"
             maxLength={100}
             name="name"
-            placeholder="예: 읽을거리"
+            placeholder={t("namePlaceholder")}
             required
           />
         </label>
         <p aria-live="polite" className="folder-modal-error" id="new-folder-error">{state.error}</p>
         <div className="folder-modal-actions">
-          <button className="btn btn-ghost" onClick={onClose} type="button">취소</button>
-          <button className="btn btn-primary" disabled={pending} type="submit">{pending ? "만드는 중…" : "폴더 만들기"}</button>
+          <button className="btn btn-ghost" onClick={onClose} type="button">{t("cancel")}</button>
+          <button className="btn btn-primary" disabled={pending} type="submit">{pending ? t("creating") : t("create")}</button>
         </div>
       </form>
     </div>

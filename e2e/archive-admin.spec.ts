@@ -5,14 +5,14 @@ const ADMIN_SECRET = "e2e-admin-secret-value";
 test("admin edits tags and deletes an archive while public visitors see no controls", async ({ page }) => {
   const run = `run${Date.now()}`;
   await page.goto("/library");
-  await page.getByLabel(/새 폴더 이름/).fill(`Admin ${run}`);
-  await page.getByRole("button", { name: "폴더 만들기" }).click();
+  await page.getByLabel(/New folder name/).fill(`Admin ${run}`);
+  await page.getByRole("button", { name: "Create folder" }).click();
   await page.goto("/app");
-  await page.getByLabel(/보관 폴더/).selectOption({ index: 1 });
-  await page.getByLabel("공개 설정").selectOption("public");
+  await page.getByLabel(/Folder/).selectOption({ index: 1 });
+  await page.getByLabel("Visibility").selectOption("public");
   await page.getByLabel(/URL/i).fill(`http://saved.fixture.test:3101/success?${run}`);
-  await page.getByLabel(/태그/).fill(`Old${run}, Keep${run}`);
-  await page.getByRole("button", { name: /아카이브 추가|보관|저장|제출|캡처/ }).click();
+  await page.getByLabel(/Tags/).fill(`Old${run}, Keep${run}`);
+  await page.getByRole("button", { name: /Add Archive|아카이브 추가/ }).click();
   await expect(page).toHaveURL(/\/archives\/[0-9a-f-]{36}$/);
   const detailUrl = page.url();
 
@@ -53,7 +53,7 @@ test("admin edits tags and deletes an archive while public visitors see no contr
   await page.screenshot({ path: "test-results/archive-admin-delete-confirm.png", fullPage: true });
   await page.getByRole("button", { name: "영구 삭제" }).click();
   await expect(page).toHaveURL(/\/archives\?deleted=1$/);
-  await expect(page.getByText("아카이브를 삭제했습니다.")).toBeVisible();
+  await expect(page.getByText("Archive deleted.")).toBeVisible();
 
   await page.goto(`/archives?tag=keep${run}`);
   await expect(page.locator(".public-archive-card")).toHaveCount(0);

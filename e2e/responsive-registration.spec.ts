@@ -2,22 +2,22 @@ import { expect, test, type Page } from "@playwright/test";
 
 async function openRegistrationForm(page: Page) {
   await page.goto("/app");
-  await expect(page.getByRole("heading", { name: "사이트 등록" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Save Page" })).toBeVisible();
   await expect(page.locator(".archive-form-fields")).toBeVisible();
 }
 
 test("creates a folder in an accessible modal and selects it", async ({ page }) => {
   await openRegistrationForm(page);
-  const folderSelect = page.getByLabel("보관 폴더");
+  const folderSelect = page.getByLabel("Folder");
   const previousValue = await folderSelect.inputValue();
   const folderName = `Modal ${Date.now()}-${Math.random()}`;
 
   await folderSelect.selectOption("__new__");
-  const dialog = page.getByRole("dialog", { name: "새 폴더 만들기" });
+  const dialog = page.getByRole("dialog", { name: "Create new folder" });
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByLabel("폴더 이름")).toBeFocused();
-  await dialog.getByLabel("폴더 이름").fill(folderName);
-  await dialog.getByRole("button", { name: "폴더 만들기", exact: true }).click();
+  await expect(dialog.getByLabel("Folder name")).toBeFocused();
+  await dialog.getByLabel("Folder name").fill(folderName);
+  await dialog.getByRole("button", { name: "Create folder", exact: true }).click();
 
   await expect(dialog).toBeHidden();
   await expect(folderSelect).toHaveValue(/.+/);
@@ -28,27 +28,27 @@ test("creates a folder in an accessible modal and selects it", async ({ page }) 
 
 test("shows a server validation error without closing the folder modal", async ({ page }) => {
   await openRegistrationForm(page);
-  const folderSelect = page.getByLabel("보관 폴더");
+  const folderSelect = page.getByLabel("Folder");
   const folderName = `Duplicate ${Date.now()}-${Math.random()}`;
   await folderSelect.selectOption("__new__");
-  let dialog = page.getByRole("dialog", { name: "새 폴더 만들기" });
-  await dialog.getByLabel("폴더 이름").fill(folderName);
-  await dialog.getByRole("button", { name: "폴더 만들기", exact: true }).click();
+  let dialog = page.getByRole("dialog", { name: "Create new folder" });
+  await dialog.getByLabel("Folder name").fill(folderName);
+  await dialog.getByRole("button", { name: "Create folder", exact: true }).click();
   await expect(dialog).toBeHidden();
 
   await folderSelect.selectOption("__new__");
-  dialog = page.getByRole("dialog", { name: "새 폴더 만들기" });
-  await dialog.getByLabel("폴더 이름").fill(folderName);
-  await dialog.getByRole("button", { name: "폴더 만들기", exact: true }).click();
+  dialog = page.getByRole("dialog", { name: "Create new folder" });
+  await dialog.getByLabel("Folder name").fill(folderName);
+  await dialog.getByRole("button", { name: "Create folder", exact: true }).click();
   await expect(dialog.getByText("이미 같은 이름의 폴더가 있습니다.")).toBeVisible();
   await expect(dialog).toBeVisible();
 });
 
 test("cancels folder creation with Escape and returns focus to the picker", async ({ page }) => {
   await openRegistrationForm(page);
-  const folderSelect = page.getByLabel("보관 폴더");
+  const folderSelect = page.getByLabel("Folder");
   await folderSelect.selectOption("__new__");
-  const dialog = page.getByRole("dialog", { name: "새 폴더 만들기" });
+  const dialog = page.getByRole("dialog", { name: "Create new folder" });
   await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
@@ -112,9 +112,9 @@ test("gives form controls semantic groups that can wrap long validation text", a
   await page.setViewportSize({ width: 390, height: 844 });
   await openRegistrationForm(page);
 
-  await expect(page.locator(".archive-form-folder")).toContainText("보관 폴더");
-  await expect(page.locator(".archive-form-visibility")).toContainText("공개 설정");
-  await expect(page.locator(".archive-form-tags")).toContainText("태그");
+  await expect(page.locator(".archive-form-folder")).toContainText("Folder");
+  await expect(page.locator(".archive-form-visibility")).toContainText("Visibility");
+  await expect(page.locator(".archive-form-tags")).toContainText("Tags");
   await expect(page.locator(".archive-form-errors")).toHaveCount(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

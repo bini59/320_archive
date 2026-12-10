@@ -18,6 +18,9 @@ export const PlusIcon = ({ size = 14 }: P) => (
 export const BoxIcon = ({ size }: P) => (
   <svg {...base(size)} aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" /><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" /></svg>
 );
+export const FolderIcon = ({ size = 14 }: P) => (
+  <svg {...base(size)} aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
+);
 export const SearchIcon = ({ size = 14 }: P) => (
   <svg {...base(size)} strokeWidth={2} aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
 );

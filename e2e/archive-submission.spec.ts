@@ -6,12 +6,12 @@ test.beforeEach(async ({ request }) => {
 
 async function submit(page: Page, url: string) {
   await page.goto("/library");
-  await page.getByLabel(/새 폴더 이름/).fill(`E2E ${Date.now()}-${Math.random()}`);
-  await page.getByRole("button", { name: "폴더 만들기" }).click();
+  await page.getByLabel(/New folder name/).fill(`E2E ${Date.now()}-${Math.random()}`);
+  await page.getByRole("button", { name: "Create folder" }).click();
   await page.goto("/app");
-  await page.getByLabel(/보관 폴더/).selectOption({ index: 1 });
+  await page.getByLabel(/Folder/).selectOption({ index: 1 });
   await page.getByLabel(/URL/i).fill(url);
-  await page.getByRole("button", { name: /아카이브 추가|보관|저장|제출|캡처/ }).click();
+  await page.getByRole("button", { name: /Add Archive|아카이브 추가/ }).click();
   await expect(page).toHaveURL(/\/archives\/[0-9a-f-]{36}$/);
 }
 

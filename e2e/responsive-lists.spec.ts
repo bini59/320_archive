@@ -7,9 +7,9 @@ test.describe("responsive archive lists", () => {
 
     const toolbar = page.locator(".public-archives-toolbar");
     await expect(toolbar).toBeVisible();
-    await expect(page.getByRole("searchbox", { name: "아카이브 검색" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "검색", exact: true })).toBeVisible();
-    await expect(page.locator(".public-archives-empty")).toContainText("결과가 없습니다");
+    await expect(page.getByRole("searchbox", { name: "Search archives" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Search", exact: true })).toBeVisible();
+    await expect(page.locator(".public-archives-empty")).toContainText("No results found");
 
     const pageWidth = await page.evaluate(() => document.documentElement.clientWidth);
     expect(await page.locator(".public-archives-page").evaluate((element) => element.scrollWidth)).toBeLessThanOrEqual(pageWidth);
@@ -21,8 +21,8 @@ test.describe("responsive archive lists", () => {
     await page.goto("/library");
 
     const folderName = `긴 폴더 이름 ${Date.now()} ${"이름".repeat(18)}`;
-    await page.getByLabel("새 폴더 이름").fill(folderName);
-    await page.getByRole("button", { name: "폴더 만들기" }).click();
+    await page.getByLabel("New folder name").fill(folderName);
+    await page.getByRole("button", { name: "Create folder" }).click();
     await expect(page.locator(".library-folder-grid")).toBeVisible();
 
     const pageWidth = await page.evaluate(() => document.documentElement.clientWidth);

@@ -1,31 +1,53 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useTranslations } from "next-intl";
 
-function label(pathname: string): string {
-  if (pathname === "/app" || pathname === "/") return "사이트 등록";
-  if (pathname === "/settings") return "사이트 환경설정";
-  if (pathname === "/archives") return "공개 아카이브";
-  if (pathname.startsWith("/archives/")) return "스냅숏";
-  return "아카이브";
-}
+type BreadcrumbFolder = {
+  id: string;
+  name: string;
+};
 
-export function Breadcrumb() {
+export function Breadcrumb({ folders = [] }: { folders?: BreadcrumbFolder[] }) {
   const pathname = usePathname();
-  const detail = pathname.startsWith("/archives/");
+  const tCommon = useTranslations("common");
+  const t = useTranslations("breadcrumb");
+
+  const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  const archiveDetail = normalized.startsWith("/archives/");
+  const folderMatch = /^\/library\/([^/]+)/.exec(normalized);
+  const folderId = folderMatch?.[1] ?? null;
+  const activeFolder = folderId ? folders.find((folder) => folder.id === folderId) : null;
+
+  function currentLabel(): string {
+    if (normalized === "/app" || normalized.startsWith("/app/") || normalized === "/") return t("register");
+    if (normalized === "/settings" || normalized.startsWith("/settings/")) return t("settings");
+    if (normalized === "/archives") return t("archives");
+    if (archiveDetail) return t("snapshot");
+    if (normalized === "/library") return t("library");
+    if (activeFolder) return activeFolder.name;
+    if (folderId) return t("library");
+    return t("archive");
+  }
 
   return (
-    <nav aria-label="현재 위치" className="crumb mono">
-      <Link href="/app">InAmber</Link>
-      {detail ? (
+    <nav aria-label={t("ariaLabel")} className="crumb mono">
+      <Link href="/app">{tCommon("brand")}</Link>
+      {archiveDetail ? (
         <>
           <span aria-hidden="true">/</span>
-          <Link href="/archives">공개 아카이브</Link>
+          <Link href="/archives">{t("archives")}</Link>
+        </>
+      ) : null}
+      {activeFolder ? (
+        <>
+          <span aria-hidden="true">/</span>
+          <Link href="/library">{t("library")}</Link>
         </>
       ) : null}
       <span aria-hidden="true">/</span>
-      <strong aria-current="page">{label(pathname)}</strong>
+      <strong aria-current="page">{currentLabel()}</strong>
     </nav>
   );
 }
