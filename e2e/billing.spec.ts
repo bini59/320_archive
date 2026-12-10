@@ -145,9 +145,9 @@ test.describe("billing, webhooks, and plan quotas", () => {
     await expect(section).toBeVisible();
     await expect(section.locator(".badge", { hasText: /^Free$/ })).toBeVisible();
     await expect(section.getByText("Free 플랜을 이용 중입니다.")).toBeVisible();
-    await expect(section.getByText("0 / 30")).toBeVisible();
-    await expect(section.getByText("0 B / 200 MB")).toBeVisible();
-    await expect(section.getByText("0 / 3")).toBeVisible();
+    await expect(section.getByText("0 / 30", { exact: true })).toBeVisible();
+    await expect(section.getByText("0 B / 200 MB", { exact: true })).toBeVisible();
+    await expect(section.getByText("0 / 3", { exact: true })).toBeVisible();
     await expect(section.getByRole("link", { name: /구독 관리/ })).toHaveCount(0);
 
     const upgradeLink = section.getByRole("link", { name: "월간 Pro 업그레이드" });
@@ -228,7 +228,7 @@ test.describe("billing, webhooks, and plan quotas", () => {
     const section = page.getByRole("region", { name: "구독 및 사용량" });
     await expect(section.locator(".badge", { hasText: "Pro · 월간" })).toBeVisible();
     await expect(section.getByText("Pro 플랜을 이용 중입니다.")).toBeVisible();
-    await expect(section.getByText("3 / 무제한")).toBeVisible();
+    await expect(section.getByText("3 / 무제한", { exact: true })).toBeVisible();
     await expect(section.getByRole("link", { name: /구독 관리/ })).toHaveAttribute("href", "/api/billing/portal");
 
     // 3. Pro user can create a 4th folder and save an archive
@@ -256,7 +256,7 @@ test.describe("billing, webhooks, and plan quotas", () => {
     await page.goto("/settings");
     await expect(section.locator(".badge", { hasText: /^Free$/ })).toBeVisible();
     await expect(section.getByText("Free 플랜을 이용 중입니다.")).toBeVisible();
-    await expect(section.getByText("4 / 3")).toBeVisible();
+    await expect(section.getByText("4 / 3", { exact: true })).toBeVisible();
 
     // New folder creation is blocked again on Free plan (4/3 folders)
     await page.goto("/library");
