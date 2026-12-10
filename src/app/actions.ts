@@ -13,17 +13,18 @@ import {
   revokeSession,
 } from "@/lib/auth";
 import { getArchiveService } from "@/lib/archive/service";
-import { isRetryableCaptureFailure } from "@/lib/archive/types";
+import { isRetryableCaptureFailure, PlanLimitError } from "@/lib/archive/types";
 import { ArchiveUrlError } from "@/lib/archive/url";
 import { TagValidationError } from "@/lib/archive/tags";
 import {
   formErrorForCaptureFailure,
   formErrorForInvalidTags,
+  formErrorForPlanLimit,
   captureFailurePresentation,
   formContextFromData,
   type ArchiveFormState,
 } from "./archive-form-state";
-import { folderErrorForAction, initialFolderFormState, validateFolderName, type FolderFormState } from "./folder-form-state";
+import { folderStateForActionError, initialFolderFormState, validateFolderName, type FolderFormState } from "./folder-form-state";
 import { ADMIN_MESSAGES, type AdminSignInState, type ArchiveAdminState } from "./archive-admin-state";
 
 const ARCHIVE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -67,6 +68,12 @@ export async function createArchiveAction(
     }
     archiveId = result.archive.id;
   } catch (error) {
+    if (error instanceof PlanLimitError) {
+      return {
+        ...formErrorForPlanLimit(error.code, error.message, error.upgradeRequired),
+        formContext,
+      };
+    }
     if (error instanceof ArchiveUrlError) {
       return { error: error.message, tagError: null, errorKind: "permanent", retryable: false, formContext };
     }
@@ -87,7 +94,18 @@ export async function retryArchiveAction(
   const archiveId = formData.get("archiveId");
   if (typeof archiveId !== "string" || !archiveId) return { error: "아카이브를 찾을 수 없습니다." };
 
-  const result = await getArchiveService().retry(identity.userId, archiveId);
+  let result;
+  try {
+    result = await getArchiveService().retry(identity.userId, archiveId);
+  } catch (error) {
+    if (error instanceof PlanLimitError) {
+      return {
+        ...formErrorForPlanLimit(error.code, error.message, error.upgradeRequired),
+        archiveId,
+      };
+    }
+    throw error;
+  }
   if (!result) return { error: "아카이브를 찾을 수 없습니다." };
   if (result.archive.status === "pending") return { error: "이미 캡처 중입니다. 잠시 후 새로고침해 주세요." };
   if (result.archive.status === "failed") {
@@ -117,16 +135,16 @@ async function createFolderResult(formData: FormData): Promise<FolderFormState> 
   try {
     folder = getArchiveService().createFolder(identity.userId, name as string);
   } catch (error) {
-    return { ...initialFolderFormState, error: folderErrorForAction(error) };
+    return folderStateForActionError(error);
   }
-  return { folder, error: null };
+  return { folder, error: null, limitCode: null, upgradeRequired: false };
 }
 
 export async function createFolderAction(formData: FormData): Promise<void> {
   const result = await createFolderResult(formData);
   if (result.error || !result.folder) return;
   const returnTo = formData.get("returnTo");
-  redirect(returnTo === "/" ? `/?folderId=${encodeURIComponent(result.folder.id)}` : "/library");
+  redirect(returnTo === "/app" || returnTo === "/" ? `/app?folderId=${encodeURIComponent(result.folder.id)}` : "/library");
 }
 
 export async function createFolderModalAction(formData: FormData): Promise<FolderFormState> {
@@ -174,7 +192,7 @@ export async function logoutAction(): Promise<void> {
   }
   jar.delete({ name: "sid", path: "/" });
 
-  redirect(loginUrl(`${await currentAppOrigin()}/`).toString());
+  redirect(loginUrl(`${await currentAppOrigin()}/app`).toString());
 }
 
 export async function adminSignInAction(_previousState: AdminSignInState, formData: FormData): Promise<AdminSignInState> {

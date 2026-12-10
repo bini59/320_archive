@@ -32,7 +32,11 @@
 - 외부 노출은 Cloudflare Tunnel(`oracle-k3s`)에서 `http://archive.archive.svc.cluster.local:3000`으로 연결한다. Tunnel ingress/도메인 라우팅과 k3s Secret(`archive/env`, `ghcr-pull`)은 운영자가 별도로 구성하며, 애플리케이션 저장소에 임의의 Tunnel 설정이나 직접 배포 자동화는 만들지 않는다.
 
 <!-- BEGIN:nextjs-agent-rules -->
+
 # This is NOT the Next.js you know
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
 <!-- END:nextjs-agent-rules -->

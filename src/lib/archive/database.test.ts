@@ -73,4 +73,145 @@ describe("SqliteArchiveRepository schema upgrade", () => {
     expect(upgraded.deleteArchive(row.id)).toBe(true);
     expect(upgraded.listPendingFileCleanups()).toEqual([row.id]);
   });
+
+  it("upgrades a v6 database to v7 adding billing tables without losing rows", async () => {
+    const { root, repo } = await fixture();
+    repo.upsertUser({ id: "u-v6", email: "v6@example.com", name: "V6", avatarUrl: null, membershipRole: "member", membershipStatus: "active" });
+    const folder = repo.createFolder("u-v6", "Saved");
+    const row = repo.createOrGet({ ownerId: "u-v6", folderId: folder.id, originalUrl: "https://example.com/v6", normalizedUrl: "https://example.com/v6" }).archive;
+    repo.markSaved(row.id, snapshot("V6"), "v6 body");
+    repos.splice(repos.indexOf(repo), 1)[0].close();
+
+    const { DatabaseSync } = await import("node:sqlite");
+    const raw = new DatabaseSync(path.join(root, "db.sqlite"));
+    raw.exec("DROP TABLE subscriptions; DROP TABLE billing_webhook_events; PRAGMA user_version=6;");
+    raw.close();
+
+    const upgraded = new SqliteArchiveRepository(path.join(root, "db.sqlite"));
+    repos.push(upgraded);
+    expect(upgraded.findById(row.id)).toMatchObject({ status: "saved", folderId: folder.id });
+    expect(upgraded.listFolders("u-v6")).toHaveLength(1);
+    expect(upgraded.getSubscription("u-v6")).toBeNull();
+    expect(upgraded.recordWebhookEventIfNew("evt-v6-upgrade", "subscription.created")).toBe(true);
+
+    const check = new DatabaseSync(path.join(root, "db.sqlite"));
+    expect((check.prepare("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(7);
+    check.close();
+  });
+});
+
+describe("SqliteArchiveRepository billing and usage", () => {
+  const userInput = (id: string) => ({
+    id,
+    email: `${id}@example.com`,
+    name: id,
+    avatarUrl: null,
+    membershipRole: "member",
+    membershipStatus: "active",
+  });
+
+  it("upserts, reads, updates, and cascades delete on subscriptions", async () => {
+    const { repo } = await fixture();
+    repo.upsertUser(userInput("u-1"));
+    expect(repo.getSubscription("u-1")).toBeNull();
+
+    const created = repo.upsertSubscription({
+      userId: "u-1",
+      plan: "pro",
+      billingInterval: "month",
+      status: "active",
+      polarCustomerId: "cus_1",
+      polarSubscriptionId: "sub_1",
+      polarProductId: "prod_monthly",
+      currentPeriodEnd: "2026-07-01T00:00:00.000Z",
+      cancelAtPeriodEnd: false,
+      updatedAt: "2026-06-01T00:00:00.000Z",
+    });
+    expect(created).toEqual({
+      userId: "u-1",
+      plan: "pro",
+      billingInterval: "month",
+      status: "active",
+      polarCustomerId: "cus_1",
+      polarSubscriptionId: "sub_1",
+      polarProductId: "prod_monthly",
+      currentPeriodEnd: "2026-07-01T00:00:00.000Z",
+      cancelAtPeriodEnd: false,
+      updatedAt: "2026-06-01T00:00:00.000Z",
+    });
+
+    const canceled = repo.upsertSubscription({
+      userId: "u-1",
+      plan: "pro",
+      billingInterval: "month",
+      status: "canceled",
+      polarCustomerId: "cus_1",
+      polarSubscriptionId: "sub_1",
+      polarProductId: "prod_monthly",
+      currentPeriodEnd: "2026-07-01T00:00:00.000Z",
+      cancelAtPeriodEnd: true,
+      updatedAt: "2026-06-10T00:00:00.000Z",
+    });
+    expect(canceled).toMatchObject({ status: "canceled", cancelAtPeriodEnd: true, updatedAt: "2026-06-10T00:00:00.000Z" });
+    expect(repo.getSubscription("u-1")).toEqual(canceled);
+
+    repo.upsertUser(userInput("u-2"));
+    expect(() =>
+      repo.upsertSubscription({
+        userId: "u-2",
+        plan: "pro",
+        status: "active",
+        polarSubscriptionId: "sub_1",
+      }),
+    ).toThrow();
+
+    repo.deleteUser("u-1");
+    expect(repo.getSubscription("u-1")).toBeNull();
+  });
+
+  it("records webhook events idempotently", async () => {
+    const { repo } = await fixture();
+    expect(repo.recordWebhookEventIfNew("evt_1", "subscription.created")).toBe(true);
+    expect(repo.recordWebhookEventIfNew("evt_1", "subscription.created")).toBe(false);
+    expect(repo.recordWebhookEventIfNew("evt_1", "subscription.updated")).toBe(false);
+    expect(repo.recordWebhookEventIfNew("evt_2", "subscription.updated")).toBe(true);
+  });
+
+  it("aggregates per-user archive count (excluding failed), stored_bytes, and folder count", async () => {
+    const { repo } = await fixture();
+    repo.upsertUser(userInput("u-1"));
+    repo.upsertUser(userInput("u-2"));
+
+    expect(repo.getUserUsage("u-1")).toEqual({ archiveCount: 0, storedBytes: 0, folderCount: 0 });
+
+    repo.createFolder("u-1", "Work");
+    repo.createFolder("u-1", "Reading");
+    repo.createFolder("u-2", "Other");
+
+    const saved1 = repo.createOrGet({ ownerId: "u-1", originalUrl: "https://example.com/1", normalizedUrl: "https://example.com/1" }).archive;
+    const saved2 = repo.createOrGet({ ownerId: "u-1", originalUrl: "https://example.com/2", normalizedUrl: "https://example.com/2" }).archive;
+    repo.createOrGet({ ownerId: "u-1", originalUrl: "https://example.com/pending", normalizedUrl: "https://example.com/pending" });
+    const failed = repo.createOrGet({ ownerId: "u-1", originalUrl: "https://example.com/failed", normalizedUrl: "https://example.com/failed" }).archive;
+    const otherSaved = repo.createOrGet({ ownerId: "u-2", originalUrl: "https://example.com/other", normalizedUrl: "https://example.com/other" }).archive;
+
+    const limits = { windowMs: 60_000, maxSubmissions: 10, maxStoredBytes: 100_000, reserveBytes: 1_000, timeoutMs: 1_000 };
+    const r1 = repo.reserveBudget(limits)!;
+    expect(r1.finalizeSaved({ archiveId: saved1.id, snapshot: snapshot("One"), indexText: "one", tags: [], byteLength: 1_250 })).not.toBeNull();
+    const r2 = repo.reserveBudget(limits)!;
+    expect(r2.finalizeSaved({ archiveId: saved2.id, snapshot: snapshot("Two"), indexText: "two", tags: [], byteLength: 750 })).not.toBeNull();
+    const rOther = repo.reserveBudget(limits)!;
+    expect(rOther.finalizeSaved({ archiveId: otherSaved.id, snapshot: snapshot("Other"), indexText: "other", tags: [], byteLength: 9_999 })).not.toBeNull();
+    repo.markFailed(failed.id, "timeout", "페이지 응답 시간이 초과되었습니다.");
+
+    expect(repo.getUserUsage("u-1")).toEqual({
+      archiveCount: 3, // saved1 + saved2 + pending (failed excluded)
+      storedBytes: 2_000, // 1250 + 750 (pending stored_bytes is NULL -> 0)
+      folderCount: 2,
+    });
+    expect(repo.getUserUsage("u-2")).toEqual({
+      archiveCount: 1,
+      storedBytes: 9_999,
+      folderCount: 1,
+    });
+  });
 });

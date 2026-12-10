@@ -1,21 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect } from "react";
 import {
-  DEFAULT_THEME_PREFERENCE,
-  DEFAULT_VIEW_PREFERENCE,
-  THEME_STORAGE_KEY,
-  VIEW_STORAGE_KEY,
   applyThemePreference,
-  parseThemePreference,
-  parseViewPreference,
-  readStoredPreference,
   resolveTheme,
-  writeStoredPreference,
   type ResolvedTheme,
   type ThemePreference,
   type ViewPreference,
 } from "@/lib/preferences";
+import { usePreferencesStore } from "@/stores/preferences-store";
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
@@ -25,30 +18,33 @@ export function useThemePreference(): {
   ready: boolean;
   setPreference: (next: ThemePreference) => void;
 } {
-  const [preference, setPreferenceState] = useState<ThemePreference>(DEFAULT_THEME_PREFERENCE);
-  const [systemDark, setSystemDark] = useState(false);
-  const [ready, setReady] = useState(false);
+  const preference = usePreferencesStore((state) => state.theme);
+  const systemDark = usePreferencesStore((state) => state.systemDark);
+  const ready = usePreferencesStore((state) => state.hydrated);
+  const setPreference = usePreferencesStore((state) => state.setTheme);
+  const setSystemDark = usePreferencesStore((state) => state.setSystemDark);
+  const setHydrated = usePreferencesStore((state) => state.setHydrated);
 
   useEffect(() => {
-    setPreferenceState(readStoredPreference(THEME_STORAGE_KEY, parseThemePreference, DEFAULT_THEME_PREFERENCE));
+    void usePreferencesStore.persist.rehydrate();
     const media = window.matchMedia(DARK_QUERY);
     setSystemDark(media.matches);
-    setReady(true);
+    setHydrated(true);
     const onChange = (event: MediaQueryListEvent) => setSystemDark(event.matches);
     media.addEventListener("change", onChange);
     return () => media.removeEventListener("change", onChange);
-  }, []);
+  }, [setHydrated, setSystemDark]);
 
   useEffect(() => {
     if (ready) applyThemePreference(preference, document.documentElement, systemDark);
   }, [preference, ready, systemDark]);
 
-  const setPreference = useCallback((next: ThemePreference) => {
-    writeStoredPreference(THEME_STORAGE_KEY, next);
-    setPreferenceState(next);
-  }, []);
-
-  return { preference, resolved: resolveTheme(preference, systemDark), ready, setPreference };
+  return {
+    preference,
+    resolved: resolveTheme(preference, systemDark),
+    ready,
+    setPreference,
+  };
 }
 
 export function useViewPreference(): {
@@ -56,18 +52,15 @@ export function useViewPreference(): {
   ready: boolean;
   setPreference: (next: ViewPreference) => void;
 } {
-  const [preference, setPreferenceState] = useState<ViewPreference>(DEFAULT_VIEW_PREFERENCE);
-  const [ready, setReady] = useState(false);
+  const preference = usePreferencesStore((state) => state.defaultView);
+  const ready = usePreferencesStore((state) => state.hydrated);
+  const setPreference = usePreferencesStore((state) => state.setDefaultView);
+  const setHydrated = usePreferencesStore((state) => state.setHydrated);
 
   useEffect(() => {
-    setPreferenceState(readStoredPreference(VIEW_STORAGE_KEY, parseViewPreference, DEFAULT_VIEW_PREFERENCE));
-    setReady(true);
-  }, []);
-
-  const setPreference = useCallback((next: ViewPreference) => {
-    writeStoredPreference(VIEW_STORAGE_KEY, next);
-    setPreferenceState(next);
-  }, []);
+    void usePreferencesStore.persist.rehydrate();
+    setHydrated(true);
+  }, [setHydrated]);
 
   return { preference, ready, setPreference };
 }

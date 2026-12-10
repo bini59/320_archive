@@ -15,8 +15,8 @@ test("command palette search replaces the public archive search field value", as
 });
 
 test("command palette leaves focus alone on load and returns it to the trigger on close", async ({ page }) => {
-  await page.goto("/");
-  const trigger = page.getByRole("button", { name: "검색 열기" });
+  await page.goto("/app");
+  const trigger = page.getByRole("button", { name: "Open search" });
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(trigger).not.toBeFocused();
 
