@@ -239,7 +239,14 @@
     "visibilityPrivate": "私密",
     "visibilityPublic": "公开",
     "save": "保存",
-    "empty": "此文件夹中还没有保存的归档。"
+    "empty": "此文件夹中还没有保存的归档。",
+    "sortLabel": "排序",
+    "sortNewest": "最新优先",
+    "sortOldest": "最早优先",
+    "sortTitle": "按标题",
+    "filterLabel": "公开范围筛选",
+    "filterAll": "全部",
+    "resetFilters": "重置筛选"
   },
   "archives": {
     "title": "公开归档",

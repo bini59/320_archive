@@ -239,7 +239,14 @@
     "visibilityPrivate": "비공개",
     "visibilityPublic": "공개",
     "save": "저장",
-    "empty": "이 폴더에 저장된 아카이브가 없습니다."
+    "empty": "이 폴더에 저장된 아카이브가 없습니다.",
+    "sortLabel": "정렬",
+    "sortNewest": "최신순",
+    "sortOldest": "오래된순",
+    "sortTitle": "제목순",
+    "filterLabel": "공개 범위 필터",
+    "filterAll": "전체",
+    "resetFilters": "필터 초기화"
   },
   "archives": {
     "title": "공개 아카이브",

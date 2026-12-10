@@ -239,7 +239,14 @@
     "visibilityPrivate": "非公開",
     "visibilityPublic": "公開",
     "save": "保存",
-    "empty": "このフォルダに保存されたアーカイブはありません。"
+    "empty": "このフォルダに保存されたアーカイブはありません。",
+    "sortLabel": "並び替え",
+    "sortNewest": "新しい順",
+    "sortOldest": "古い順",
+    "sortTitle": "タイトル順",
+    "filterLabel": "公開範囲フィルター",
+    "filterAll": "すべて",
+    "resetFilters": "フィルターをリセット"
   },
   "archives": {
     "title": "公開アーカイブ",

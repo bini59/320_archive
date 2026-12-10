@@ -1,9 +1,9 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { createFolderModalAction } from "./actions";
-import { initialFolderFormState } from "./folder-form-state";
+import { ApiError, useCreateFolderMutation } from "@/lib/query";
+import { validateFolderName } from "./folder-form-state";
 
 type FolderCreateModalProps = {
   open: boolean;
@@ -13,23 +13,15 @@ type FolderCreateModalProps = {
 
 export function FolderCreateModal({ open, onClose, onCreated }: FolderCreateModalProps) {
   const t = useTranslations("folderModal");
-  const [state, formAction, pending] = useActionState(
-    async (_previousState: typeof initialFolderFormState, formData: FormData) => createFolderModalAction(formData),
-    initialFolderFormState,
-  );
+  const createFolder = useCreateFolderMutation();
+  const [name, setName] = useState("");
+  const [error, setError] = useState<string | null>(null);
   const dialogRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
     if (!open) return;
     dialogRef.current?.querySelector<HTMLInputElement>("input[name=name]")?.focus();
   }, [open]);
-
-  useEffect(() => {
-    if (state.folder) {
-      onCreated(state.folder);
-      onClose();
-    }
-  }, [onClose, onCreated, state.folder]);
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     if (event.key === "Escape") {
@@ -51,6 +43,28 @@ export function FolderCreateModal({ open, onClose, onCreated }: FolderCreateModa
     }
   }
 
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const validationError = validateFolderName(name);
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+    setError(null);
+    try {
+      const folder = await createFolder.mutateAsync(name.trim());
+      setName("");
+      onCreated(folder);
+      onClose();
+    } catch (caught) {
+      if (caught instanceof ApiError) {
+        setError(caught.message);
+      } else {
+        setError("폴더를 만들지 못했습니다. 잠시 후 다시 시도해 주세요.");
+      }
+    }
+  }
+
   if (!open) return null;
 
   return (
@@ -63,12 +77,11 @@ export function FolderCreateModal({ open, onClose, onCreated }: FolderCreateModa
       role="dialog"
     >
       <form
-        action={formAction}
         className="folder-modal"
         onClick={(event) => event.stopPropagation()}
+        onSubmit={handleSubmit}
         ref={dialogRef}
       >
-        <input name="modal" type="hidden" value="true" />
         <div className="folder-modal-head">
           <div>
             <p className="section-label">{t("sectionLabel")}</p>
@@ -80,19 +93,23 @@ export function FolderCreateModal({ open, onClose, onCreated }: FolderCreateModa
           <span className="field-label">{t("nameLabel")}</span>
           <input
             aria-describedby="new-folder-error"
-            aria-invalid={state.error ? true : undefined}
+            aria-invalid={error ? true : undefined}
             className="input"
             id="new-folder-name"
             maxLength={100}
             name="name"
+            onChange={(event) => setName(event.target.value)}
             placeholder={t("namePlaceholder")}
             required
+            value={name}
           />
         </label>
-        <p aria-live="polite" className="folder-modal-error" id="new-folder-error">{state.error}</p>
+        <p aria-live="polite" className="folder-modal-error" id="new-folder-error">{error}</p>
         <div className="folder-modal-actions">
           <button className="btn btn-ghost" onClick={onClose} type="button">{t("cancel")}</button>
-          <button className="btn btn-primary" disabled={pending} type="submit">{pending ? t("creating") : t("create")}</button>
+          <button className="btn btn-primary" disabled={createFolder.isPending} type="submit">
+            {createFolder.isPending ? t("creating") : t("create")}
+          </button>
         </div>
       </form>
     </div>

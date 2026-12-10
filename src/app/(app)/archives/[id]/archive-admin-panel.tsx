@@ -1,9 +1,11 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useQueryClient } from "@tanstack/react-query";
 import { deleteArchiveAction, updateArchiveTagsAction } from "@/app/actions";
 import { initialArchiveAdminState, type ArchiveAdminState } from "@/app/archive-admin-state";
+import { isNextRedirectError, queryKeys } from "@/lib/query";
 
 function ResultMessage({ state, id }: { state: ArchiveAdminState; id: string }) {
   if (!state.message) return <p aria-live="polite" id={id} />;
@@ -15,10 +17,42 @@ function ResultMessage({ state, id }: { state: ArchiveAdminState; id: string }) 
 }
 
 export function ArchiveAdminPanel({ archiveId, tags }: { archiveId: string; tags: string }) {
+  const queryClient = useQueryClient();
+  const deleteActionWithInvalidate = useCallback(
+    async (previousState: ArchiveAdminState, formData: FormData): Promise<ArchiveAdminState> => {
+      let shouldInvalidate = false;
+      try {
+        const nextState = await deleteArchiveAction(previousState, formData);
+        if (!nextState || nextState.kind === "partial" || nextState.kind === "success") {
+          shouldInvalidate = true;
+        }
+        return nextState;
+      } catch (error) {
+        if (isNextRedirectError(error)) {
+          shouldInvalidate = true;
+        }
+        throw error;
+      } finally {
+        if (shouldInvalidate) {
+          void queryClient.invalidateQueries({ queryKey: queryKeys.archives.all });
+          void queryClient.invalidateQueries({ queryKey: queryKeys.folders.all });
+        }
+      }
+    },
+    [queryClient],
+  );
+
   const [tagState, tagAction, tagPending] = useActionState(updateArchiveTagsAction, initialArchiveAdminState);
-  const [deleteState, deleteAction, deletePending] = useActionState(deleteArchiveAction, initialArchiveAdminState);
+  const [deleteState, deleteAction, deletePending] = useActionState(deleteActionWithInvalidate, initialArchiveAdminState);
   const [confirming, setConfirming] = useState(false);
   const deleted = deleteState.kind === "partial";
+
+  useEffect(() => {
+    if (tagState.kind === "success") {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.archives.detail(archiveId) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.archives.lists() });
+    }
+  }, [archiveId, queryClient, tagState]);
 
   return (
     <div className="detail-section archive-admin">

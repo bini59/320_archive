@@ -239,7 +239,14 @@
     "visibilityPrivate": "Private",
     "visibilityPublic": "Public",
     "save": "Save",
-    "empty": "No archives saved in this folder yet."
+    "empty": "No archives saved in this folder yet.",
+    "sortLabel": "Sort",
+    "sortNewest": "Newest",
+    "sortOldest": "Oldest",
+    "sortTitle": "Title",
+    "filterLabel": "Visibility filter",
+    "filterAll": "All",
+    "resetFilters": "Reset filters"
   },
   "archives": {
     "title": "Public Archives",
