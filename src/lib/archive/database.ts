@@ -2,8 +2,32 @@ import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
 import { ARCHIVE_LIST_MAX_PAGE, ARCHIVE_LIST_PAGE_SIZE, ARCHIVE_SEARCH_MAX_TOKENS, ARCHIVE_SEARCH_QUERY_MAX_LENGTH, ARCHIVE_STATUSES, CAPTURE_FAILURE_MESSAGES, RETRYABLE_CAPTURE_FAILURE_CODES, type Archive, type ArchiveRepository, type ArchiveVisibility, type CaptureFailureCode, type Folder, type PublicArchiveItem, type PublicArchiveQuery, type Snapshot, type Tag, type User } from "./types";
 import { normalizeTagSlug } from "./tags";
+import { BILLING_INTERVALS, PLAN_IDS, SUBSCRIPTION_STATUSES, type BillingInterval, type PlanId, type Subscription, type SubscriptionStatus, type UpsertSubscriptionInput, type UserUsage } from "../billing/plans";
 type Row = Record<string, unknown>;
 const str = (v: unknown) => typeof v === "string" ? v : null;
+
+function subscription(row: Row): Subscription {
+  const plan = String(row.plan) as PlanId;
+  if (!PLAN_IDS.includes(plan)) throw new Error("Unknown plan");
+  const billingIntervalRaw = str(row.billing_interval);
+  if (billingIntervalRaw !== null && !(BILLING_INTERVALS as readonly string[]).includes(billingIntervalRaw)) {
+    throw new Error("Unknown billing interval");
+  }
+  const status = String(row.status) as SubscriptionStatus;
+  if (!SUBSCRIPTION_STATUSES.includes(status)) throw new Error("Unknown subscription status");
+  return {
+    userId: String(row.user_id),
+    plan,
+    billingInterval: billingIntervalRaw as BillingInterval | null,
+    status,
+    polarCustomerId: str(row.polar_customer_id),
+    polarSubscriptionId: str(row.polar_subscription_id),
+    polarProductId: str(row.polar_product_id),
+    currentPeriodEnd: str(row.current_period_end),
+    cancelAtPeriodEnd: Number(row.cancel_at_period_end) === 1,
+    updatedAt: String(row.updated_at),
+  };
+}
 
 function archive(row: Row, tags: Tag[] = []): Archive {
   const status = String(row.status) as Archive["status"];
@@ -42,12 +66,16 @@ export class SqliteArchiveRepository implements ArchiveRepository {
         CREATE INDEX IF NOT EXISTS archives_public_order ON archives(visibility,status,captured_at DESC,id DESC);
         CREATE INDEX IF NOT EXISTS archive_tags_by_tag ON archive_tags(tag_id,archive_id);
         CREATE TABLE IF NOT EXISTS archive_file_cleanups(archive_id TEXT PRIMARY KEY,requested_at TEXT NOT NULL) STRICT;
+        CREATE TABLE IF NOT EXISTS subscriptions(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,plan TEXT NOT NULL CHECK(plan IN ('free','pro')),billing_interval TEXT CHECK(billing_interval IN ('month','year')),status TEXT NOT NULL CHECK(status IN ('active','trialing','past_due','canceled','revoked','incomplete','none')),polar_customer_id TEXT,polar_subscription_id TEXT UNIQUE,polar_product_id TEXT,current_period_end TEXT,cancel_at_period_end INTEGER NOT NULL DEFAULT 0 CHECK(cancel_at_period_end IN (0,1)),updated_at TEXT NOT NULL) STRICT;
+        CREATE INDEX IF NOT EXISTS subscriptions_polar_customer ON subscriptions(polar_customer_id);
+        CREATE TABLE IF NOT EXISTS billing_webhook_events(event_id TEXT PRIMARY KEY,event_type TEXT NOT NULL,received_at TEXT NOT NULL) STRICT;
       `);
       // v6: 삭제 시 저장 용량을 정확히 되돌리려고 아카이브별 저장 바이트(storage_budget 에 더한 값)를 기록한다.
       // v5 이전 행은 NULL 이며 삭제 시 디스크에서 측정한다.
       const columns = Array.from((this.database.prepare("PRAGMA table_info(archives)") as any).all() as Iterable<Row>, r => String(r.name));
       if (!columns.includes("stored_bytes")) this.database.exec("ALTER TABLE archives ADD COLUMN stored_bytes INTEGER");
-      this.database.exec("PRAGMA user_version=6");
+      // v7: 사용자별 구독(subscriptions)과 결제 웹훅 멱등성 테이블(billing_webhook_events)을 추가한다.
+      this.database.exec("PRAGMA user_version=7");
       this.database.exec("COMMIT");
     } catch (error) {
       this.database.exec("ROLLBACK");
@@ -122,6 +150,7 @@ export class SqliteArchiveRepository implements ArchiveRepository {
   }
   findById(id: string) { const r = this.database.prepare("SELECT * FROM archives WHERE id=?").get(id) as Row | undefined; return r ? archive(r, this.tags(id)) : null; }
   findOwnedById(ownerId: string, id: string) { const r = this.database.prepare("SELECT * FROM archives WHERE id=? AND owner_id=?").get(id, ownerId) as Row | undefined; return r ? archive(r, this.tags(id)) : null; }
+  findOwnedByNormalizedUrl(ownerId: string, normalizedUrl: string) { const r = this.database.prepare("SELECT * FROM archives WHERE owner_id=? AND normalized_url=?").get(ownerId, normalizedUrl) as Row | undefined; return r ? archive(r, this.tags(String(r.id))) : null; }
   findPublicById(id: string) { const r = this.database.prepare("SELECT * FROM archives WHERE id=? AND visibility='public' AND status='saved'").get(id) as Row | undefined; return r ? archive(r, this.tags(id)) : null; }
   listOwned(ownerId: string, folderId?: string | null) { const rows = (this.database.prepare(`SELECT * FROM archives WHERE owner_id=? ${folderId === undefined ? "" : "AND folder_id IS ?"} ORDER BY created_at DESC,id DESC`) as any).all(...(folderId === undefined ? [ownerId] : [ownerId, folderId])) as Iterable<Row>; return Array.from(rows, r => archive(r, this.tags(String(r.id)))); }
 
@@ -154,5 +183,77 @@ export class SqliteArchiveRepository implements ArchiveRepository {
     this.database.exec("BEGIN IMMEDIATE");
     try { const now = Date.now(), id = randomUUID(), expires = now + i.timeoutMs + 30000; this.database.prepare("DELETE FROM capture_events WHERE created_at<?").run(now - i.windowMs); this.database.prepare("DELETE FROM budget_reservations WHERE expires_at<=?").run(now); const count = Number((this.database.prepare("SELECT COUNT(*) value FROM capture_events").get() as Row).value), used = Number((this.database.prepare("SELECT used_bytes FROM storage_budget WHERE singleton=1").get() as Row).used_bytes), reserved = Number((this.database.prepare("SELECT COALESCE(SUM(bytes),0) value FROM budget_reservations").get() as Row).value); if (count >= i.maxSubmissions || used + reserved + i.reserveBytes > i.maxStoredBytes) { this.database.exec("ROLLBACK"); return null; } this.database.prepare("INSERT INTO capture_events(created_at) VALUES(?)").run(now); this.database.prepare("INSERT INTO budget_reservations VALUES(?,?,?,?)").run(id, i.reserveBytes, now, expires); this.database.exec("COMMIT"); let done = false; return { release: () => { if (!done) { this.database.prepare("DELETE FROM budget_reservations WHERE id=?").run(id); done = true; } }, finalizeSaved: (s: { archiveId: string; snapshot: Snapshot; indexText: string; tags: Tag[]; byteLength: number }) => { if (done) return null; this.database.exec("BEGIN IMMEDIATE"); try { const reservation = this.database.prepare("SELECT id FROM budget_reservations WHERE id=?").get(id); if (!reservation) { this.database.exec("ROLLBACK"); done = true; return null; } const a = this.database.prepare("SELECT status FROM archives WHERE id=?").get(s.archiveId) as Row | undefined; if (!a || a.status !== "pending") throw new Error("Archive is not pending"); const updated = this.database.prepare("UPDATE storage_budget SET used_bytes=used_bytes+? WHERE singleton=1 AND used_bytes+?<=?").run(s.byteLength, s.byteLength, i.maxStoredBytes); if (Number(updated.changes) !== 1) { this.database.prepare("DELETE FROM budget_reservations WHERE id=?").run(id); this.database.exec("COMMIT"); done = true; return null; } if (!this.saveArchive(s.archiveId, s.snapshot, s.indexText, s.tags, s.byteLength)) throw new Error("Archive is not pending"); this.database.prepare("DELETE FROM budget_reservations WHERE id=?").run(id); this.database.exec("COMMIT"); done = true; return this.findById(s.archiveId); } catch (error) { this.database.exec("ROLLBACK"); throw error; } } }; } catch (error) { this.database.exec("ROLLBACK"); throw error; }
   }
+  getSubscription(userId: string): Subscription | null {
+    const row = this.database.prepare("SELECT * FROM subscriptions WHERE user_id=?").get(userId) as Row | undefined;
+    return row ? subscription(row) : null;
+  }
+
+  findSubscriptionByPolarCustomerId(polarCustomerId: string): Subscription | null {
+    const row = this.database.prepare("SELECT * FROM subscriptions WHERE polar_customer_id=?").get(polarCustomerId) as Row | undefined;
+    return row ? subscription(row) : null;
+  }
+
+  upsertSubscription(input: UpsertSubscriptionInput): Subscription {
+    const updatedAt = input.updatedAt ?? new Date().toISOString();
+    this.database.prepare(`
+      INSERT INTO subscriptions(user_id,plan,billing_interval,status,polar_customer_id,polar_subscription_id,polar_product_id,current_period_end,cancel_at_period_end,updated_at)
+      VALUES(?,?,?,?,?,?,?,?,?,?)
+      ON CONFLICT(user_id) DO UPDATE SET
+        plan=excluded.plan,
+        billing_interval=excluded.billing_interval,
+        status=excluded.status,
+        polar_customer_id=excluded.polar_customer_id,
+        polar_subscription_id=excluded.polar_subscription_id,
+        polar_product_id=excluded.polar_product_id,
+        current_period_end=excluded.current_period_end,
+        cancel_at_period_end=excluded.cancel_at_period_end,
+        updated_at=excluded.updated_at
+    `).run(
+      input.userId,
+      input.plan,
+      input.billingInterval ?? null,
+      input.status,
+      input.polarCustomerId ?? null,
+      input.polarSubscriptionId ?? null,
+      input.polarProductId ?? null,
+      input.currentPeriodEnd ?? null,
+      input.cancelAtPeriodEnd ? 1 : 0,
+      updatedAt,
+    );
+    return this.getSubscription(input.userId)!;
+  }
+
+  recordWebhookEventIfNew(eventId: string, eventType: string): boolean {
+    const result = this.database
+      .prepare("INSERT OR IGNORE INTO billing_webhook_events(event_id,event_type,received_at) VALUES(?,?,?)")
+      .run(eventId, eventType, new Date().toISOString());
+    return Number(result.changes) === 1;
+  }
+
+  runWebhookTransaction<T>(eventId: string, eventType: string, work: () => T): { duplicate: true } | { duplicate: false; result: T } {
+    return this.transaction(() => {
+      if (!this.recordWebhookEventIfNew(eventId, eventType)) {
+        return { duplicate: true as const };
+      }
+      return { duplicate: false as const, result: work() };
+    });
+  }
+
+  getUserUsage(ownerId: string): UserUsage {
+    const row = this.database.prepare(`
+      SELECT
+        COUNT(*) AS archive_count,
+        COALESCE(SUM(stored_bytes),0) AS stored_bytes,
+        (SELECT COUNT(*) FROM folders WHERE owner_id=?) AS folder_count
+      FROM archives
+      WHERE owner_id=? AND status!='failed'
+    `).get(ownerId, ownerId) as Row;
+    return {
+      archiveCount: Number(row.archive_count ?? 0),
+      storedBytes: Number(row.stored_bytes ?? 0),
+      folderCount: Number(row.folder_count ?? 0),
+    };
+  }
+
   close() { this.database.close(); }
 }

@@ -1,69 +1,69 @@
-"use client";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { requireAuthenticatedSession } from "@/lib/auth";
+import { getArchiveService } from "@/lib/archive/service";
+import { toClientBillingState } from "@/lib/billing/presentation";
+import { SkeletonBlock } from "../skeletons";
+import { BillingDashboard } from "./billing-dashboard";
+import { SettingsPreferences } from "./settings-preferences";
 
-import { useEffect, useState } from "react";
-import { ThemeToggle } from "../theme-toggle";
-import { useViewPreference } from "../use-preferences";
-import type { ViewPreference } from "@/lib/preferences";
+async function BillingSection({
+  searchParams,
+}: {
+  searchParams: Promise<{ checkout?: string; checkout_id?: string }>;
+}) {
+  await connection();
+  const [identity, resolvedParams] = await Promise.all([
+    requireAuthenticatedSession("/settings"),
+    searchParams,
+  ]);
+  const entitlement = getArchiveService().getUserEntitlement(identity.userId);
+  const checkoutSuccess = resolvedParams.checkout === "success";
 
-const VIEWS: Array<{ value: ViewPreference; label: string }> = [
-  { value: "rendered", label: "렌더링 결과" },
-  { value: "readable", label: "읽기" },
-  { value: "original", label: "원문" },
-];
+  return (
+    <BillingDashboard
+      checkoutSuccess={checkoutSuccess}
+      initial={toClientBillingState(entitlement)}
+    />
+  );
+}
 
-export default function SettingsPage() {
-  const { preference, ready, setPreference } = useViewPreference();
-  const [saved, setSaved] = useState(false);
-  useEffect(() => {
-    if (saved) {
-      const timer = setTimeout(() => setSaved(false), 1800);
-      return () => clearTimeout(timer);
-    }
-  }, [saved]);
+function BillingSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="구독 및 사용량" className="card" style={{ maxWidth: 720 }}>
+      <p className="sr-only" role="status">구독 및 사용량 정보를 불러오는 중입니다.</p>
+      <div className="card-head">
+        <SkeletonBlock className="skeleton-label" />
+      </div>
+      <div className="card-body">
+        <SkeletonBlock className="skeleton-text" />
+        <SkeletonBlock className="skeleton-text skeleton-text-short" />
+      </div>
+    </div>
+  );
+}
 
+export default function SettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ checkout?: string; checkout_id?: string }>;
+}) {
   return (
     <div className="page">
       <div className="page-head">
         <div>
           <h1>사이트 환경설정</h1>
-          <p>이 브라우저에 표시 방식과 기본 열람 화면을 저장합니다.</p>
+          <p>구독·사용량과 이 브라우저의 표시 방식, 기본 열람 화면을 관리합니다.</p>
         </div>
       </div>
 
-      <div className="card" style={{ maxWidth: 720 }}>
-        <div className="card-head">테마</div>
-        <div className="card-body">
-          <p className="dim text-xs" style={{ marginBottom: 9 }}>시스템 설정을 따르거나 직접 선택합니다.</p>
-          <div style={{ maxWidth: 200 }}><ThemeToggle /></div>
-        </div>
-      </div>
+      <Suspense fallback={<BillingSkeleton />}>
+        <BillingSection searchParams={searchParams} />
+      </Suspense>
 
-      <div className="card" style={{ maxWidth: 720 }}>
-        <div className="card-head">기본 열람 화면</div>
-        <div className="card-body">
-          <fieldset disabled={!ready} style={{ padding: 0, margin: 0, border: 0 }}>
-            <legend className="dim text-xs" style={{ marginBottom: 9, padding: 0 }}>
-              아카이브 상세 화면을 열 때 먼저 표시할 화면입니다.
-            </legend>
-            <div className="view-options">
-              {VIEWS.map((view) => (
-                <label className={`view-option${preference === view.value ? " view-option-active" : ""}`} key={view.value}>
-                  <input
-                    checked={preference === view.value}
-                    name="default-view"
-                    onChange={() => { setPreference(view.value); setSaved(true); }}
-                    type="radio"
-                    value={view.value}
-                  />
-                  <span>{view.label}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        </div>
+      <div className="settings-preferences-group">
+        <SettingsPreferences />
       </div>
-
-      {saved ? <p aria-live="polite" className="toast">저장되었습니다.</p> : null}
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { retryArchiveAction } from "@/app/actions";
 import { initialArchiveFormState } from "@/app/archive-form-state";
+import { BILLING_SETTINGS_HREF } from "@/lib/billing/presentation";
 
 export function ArchiveStatusAction({ archiveId, retryable }: { archiveId: string; retryable: boolean }) {
   const [state, action, pending] = useActionState(retryArchiveAction, initialArchiveFormState);
@@ -22,6 +23,12 @@ export function ArchiveStatusAction({ archiveId, retryable }: { archiveId: strin
       </form>
       {pending ? <p className="muted" role="status">캡처하고 저장하는 중입니다. 진행률은 표시하지 않으며 새로고침하지 않아도 됩니다.</p> : null}
       {state.error ? <p aria-live="polite" className="error" role="status">{state.error}</p> : null}
+      {state.upgradeRequired ? (
+        <div className="upgrade-callout" role="status">
+          <span>플랜 한도에 도달했습니다. Pro 플랜으로 업그레이드하면 계속 이용할 수 있습니다.</span>
+          <a className="btn btn-primary btn-sm" href={BILLING_SETTINGS_HREF}>Pro 업그레이드</a>
+        </div>
+      ) : null}
     </div>
   );
 }

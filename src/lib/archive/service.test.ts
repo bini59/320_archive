@@ -2,7 +2,7 @@ import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { SqliteArchiveRepository } from "./database";
 import { CaptureError } from "./fetcher";
@@ -45,6 +45,7 @@ async function fixture(options: {
   reserveBytes?: number;
   assetFetcher?: AssetFetcher;
   assetTimeoutMs?: number;
+  cancelSubscription?: (polarSubscriptionId: string) => Promise<void>;
 } = {}) {
   const root = await mkdtemp(path.join(os.tmpdir(), "320-archive-capture-test-"));
   roots.push(root);
@@ -69,6 +70,8 @@ async function fixture(options: {
     },
     options.assetFetcher,
     { maxCount:20,maxBytes:1_000,timeoutMs:options.assetTimeoutMs??10_000 },
+    undefined,
+    options.cancelSubscription,
   );
   services.push(service);
   return { archiveRoot, capture, databasePath, service };
@@ -143,6 +146,57 @@ describe("ArchiveService synchronous capture", () => {
     expect(gone.archive.status).toBe("saved");
   });
 
+  it("cancels an active Polar subscription during deleteUser and still deletes local data if cancellation fails", async () => {
+    const cancelSubscription = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("polar down"));
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { service } = await fixture({ cancelSubscription });
+
+    for (const userId of ["pro-ok", "pro-fail", "revoked-user"]) {
+      service.syncUser({ userId, email: null, name: userId, avatarUrl: null, membership: { role: "member", status: "active" } });
+    }
+    service.upsertSubscription({
+      userId: "pro-ok",
+      plan: "pro",
+      billingInterval: "month",
+      status: "active",
+      polarCustomerId: "cus_1",
+      polarSubscriptionId: "sub_active_1",
+      polarProductId: "prod_m",
+    });
+    service.upsertSubscription({
+      userId: "pro-fail",
+      plan: "pro",
+      billingInterval: "year",
+      status: "trialing",
+      polarCustomerId: "cus_2",
+      polarSubscriptionId: "sub_trial_2",
+      polarProductId: "prod_y",
+    });
+    service.upsertSubscription({
+      userId: "revoked-user",
+      plan: "free",
+      billingInterval: "month",
+      status: "revoked",
+      polarCustomerId: "cus_3",
+      polarSubscriptionId: "sub_revoked_3",
+      polarProductId: "prod_m",
+    });
+
+    await service.deleteUser("pro-ok");
+    await service.deleteUser("pro-fail");
+    await service.deleteUser("revoked-user");
+
+    expect(cancelSubscription).toHaveBeenCalledTimes(2);
+    expect(cancelSubscription).toHaveBeenNthCalledWith(1, "sub_active_1");
+    expect(cancelSubscription).toHaveBeenNthCalledWith(2, "sub_trial_2");
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(service.findUser("pro-ok")).toBeNull();
+    expect(service.findUser("pro-fail")).toBeNull();
+    expect(service.findUser("revoked-user")).toBeNull();
+    expect(service.getSubscription("pro-fail")).toBeNull();
+    warnSpy.mockRestore();
+  });
+
   it("rejects unauthorized and non-retryable retries without capturing", async () => {
     const capture = new SequenceCapture([new CaptureError("invalid_url")]);
     const { service } = await fixture({ capture });
@@ -209,8 +263,10 @@ describe("ArchiveService synchronous capture", () => {
       }],
     });
     const { archiveRoot, service } = await fixture({ capture, maxStoredBytes: 10_000, reserveBytes: 2_000 });
+    service.syncUser({ userId: "pro-user", email: null, name: "Pro", avatarUrl: null, membership: { role: "member", status: "active" } });
+    service.upsertSubscription({ userId: "pro-user", plan: "pro", status: "active" });
 
-    const result = await service.create("https://example.com/rendered");
+    const result = await service.create("https://example.com/rendered", "", "pro-user");
 
     expect(result.archive.status).toBe("saved");
     expect(await readFile(path.join(archiveRoot, result.archive.id, "rendered.html"), "utf8")).toContain("hydrated");

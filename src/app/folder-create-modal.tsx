@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef } from "react";
 import { createFolderModalAction } from "./actions";
 import { initialFolderFormState } from "./folder-form-state";
+import { BILLING_SETTINGS_HREF } from "@/lib/billing/presentation";
 
 type FolderCreateModalProps = {
   open: boolean;
@@ -36,7 +37,7 @@ export function FolderCreateModal({ open, onClose, onCreated }: FolderCreateModa
       return;
     }
     if (event.key !== "Tab" || !dialogRef.current) return;
-    const focusable = Array.from(dialogRef.current.querySelectorAll<HTMLElement>("button, input:not([type=hidden])"));
+    const focusable = Array.from(dialogRef.current.querySelectorAll<HTMLElement>("button, input:not([type=hidden]), a[href]"));
     if (!focusable.length) return;
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
@@ -88,6 +89,12 @@ export function FolderCreateModal({ open, onClose, onCreated }: FolderCreateModa
           />
         </label>
         <p aria-live="polite" className="folder-modal-error" id="new-folder-error">{state.error}</p>
+        {state.upgradeRequired ? (
+          <div className="upgrade-callout" role="status">
+            <span>Pro 플랜으로 업그레이드하면 폴더를 무제한으로 만들 수 있습니다.</span>
+            <a className="btn btn-primary btn-sm" href={BILLING_SETTINGS_HREF}>Pro 업그레이드</a>
+          </div>
+        ) : null}
         <div className="folder-modal-actions">
           <button className="btn btn-ghost" onClick={onClose} type="button">취소</button>
           <button className="btn btn-primary" disabled={pending} type="submit">{pending ? "만드는 중…" : "폴더 만들기"}</button>

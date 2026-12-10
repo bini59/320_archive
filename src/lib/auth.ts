@@ -101,7 +101,8 @@ export async function syncDeletions(remove: (userId: string) => Promise<void>): 
 
 export async function verifySession(sid: string | undefined): Promise<AuthenticatedIdentity | null> {
   if (isE2eAuthBypass()) {
-    const identity = { userId: "e2e", email: null, name: "E2E", avatarUrl: null, membership: { role: "member", status: "active" } };
+    const userId = sid && /^e2e-[a-zA-Z0-9_-]{1,64}$/.test(sid) ? sid : "e2e";
+    const identity = { userId, email: null, name: "E2E", avatarUrl: null, membership: { role: "member", status: "active" } };
     getArchiveService().syncUser(identity);
     return identity;
   }
@@ -142,11 +143,12 @@ export async function currentAppOrigin() {
   return `${protocol}://${host}`;
 }
 
-export async function requireAuthenticatedSession() {
+export async function requireAuthenticatedSession(returnToPath = "/") {
   const sid = (await cookies()).get("sid")?.value;
   const identity = await verifySession(sid);
   if (!identity || identity.membership?.status !== "active") {
-    redirect(loginUrl(`${await currentAppOrigin()}/`).toString());
+    const safePath = returnToPath.startsWith("/") && !returnToPath.startsWith("//") ? returnToPath : "/";
+    redirect(loginUrl(`${await currentAppOrigin()}${safePath}`).toString());
   }
   return identity;
 }
