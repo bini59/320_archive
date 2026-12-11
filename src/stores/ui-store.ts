@@ -7,7 +7,6 @@ export const UI_STORAGE_KEY = "archive.ui";
 
 export type ListViewMode = "grid" | "list";
 export type ListSortOrder = "newest" | "oldest" | "title";
-export type ListVisibilityFilter = "all" | "public" | "private";
 
 export type ActiveModal =
   | { type: "create-folder" }
@@ -49,7 +48,6 @@ export interface UiState {
   activeModal: ActiveModal | null;
   listViewMode: ListViewMode;
   listSort: ListSortOrder;
-  listVisibilityFilter: ListVisibilityFilter;
 
   toggleSidebar: () => void;
   setSidebarCollapsed: (collapsed: boolean) => void;
@@ -64,7 +62,6 @@ export interface UiState {
   closeModal: () => void;
   setListViewMode: (mode: ListViewMode) => void;
   setListSort: (sort: ListSortOrder) => void;
-  setListVisibilityFilter: (filter: ListVisibilityFilter) => void;
   resetListFilters: () => void;
 }
 
@@ -78,7 +75,6 @@ export const useUiStore = create<UiState>()(
       activeModal: null,
       listViewMode: "grid",
       listSort: "newest",
-      listVisibilityFilter: "all",
 
       toggleSidebar: () => set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed })),
       setSidebarCollapsed: (collapsed) => set({ sidebarCollapsed: collapsed }),
@@ -93,8 +89,7 @@ export const useUiStore = create<UiState>()(
       closeModal: () => set({ activeModal: null }),
       setListViewMode: (mode) => set({ listViewMode: mode }),
       setListSort: (sort) => set({ listSort: sort }),
-      setListVisibilityFilter: (filter) => set({ listVisibilityFilter: filter }),
-      resetListFilters: () => set({ listSort: "newest", listVisibilityFilter: "all" }),
+      resetListFilters: () => set({ listSort: "newest" }),
     }),
     {
       name: UI_STORAGE_KEY,

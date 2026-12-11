@@ -21,8 +21,6 @@ import {
   type CaptureClient,
   type CaptureFailureCode,
   isRetryableCaptureFailure,
-  type PublicArchiveQuery,
-  type PublicArchiveResult,
   type SnapshotContent,
   type SnapshotContentKind,
   type SnapshotStore,
@@ -68,7 +66,7 @@ export class ArchiveService {
     }
   }
 
-  async create(originalUrl: string, tagsInput = "", ownerId?: string, folderId: string | null = null, visibility: "private" | "public" = "private"): Promise<ArchiveCreationResult> {
+  async create(originalUrl: string, tagsInput = "", ownerId?: string, folderId: string | null = null): Promise<ArchiveCreationResult> {
     if (process.env.NODE_ENV === "production" && !ownerId) throw new TypeError("Archive owner is required");
     const normalizedUrl = normalizeArchiveUrl(originalUrl);
     const tags = parseTags(tagsInput);
@@ -78,7 +76,7 @@ export class ArchiveService {
     if (!existing || existing.status === "failed") {
       this.assertArchiveQuota(entitlement);
     }
-    const result = this.repository.createOrGet({ ownerId, folderId, visibility: ownerId ? visibility : (process.env.NODE_ENV === "production" ? "private" : "public"), originalUrl, normalizedUrl, tags });
+    const result = this.repository.createOrGet({ ownerId, folderId, originalUrl, normalizedUrl, tags });
     if (!result.created) return result;
 
     return { archive: await this.captureArchive(result.archive, tags, entitlement), created: true };
@@ -201,7 +199,6 @@ export class ArchiveService {
     return assets;
   }
 
-  listPublic(query: PublicArchiveQuery = {}): PublicArchiveResult { return this.repository.listPublic(query); }
   syncUser(identity: { userId: string; email: string | null; name: string | null; avatarUrl: string | null; membership: { role: string; status: string } | null }) { return this.repository.upsertUser({ id: identity.userId, email: identity.email, name: identity.name, avatarUrl: identity.avatarUrl, membershipRole: identity.membership?.role ?? null, membershipStatus: identity.membership?.status ?? null }); }
   listFolders(ownerId: string) { return this.repository.listFolders(ownerId); }
   createFolder(ownerId: string, name: string) {
@@ -231,7 +228,6 @@ export class ArchiveService {
     for (const archive of this.repository.listOwned(id)) await this.store.cleanup(archive.id);
     this.repository.deleteUser(id);
   }
-  setVisibility(ownerId: string, id: string, visibility: "private" | "public") { return this.repository.setVisibility(ownerId, id, visibility); }
 
   // 관리자 작업: 권한 확인은 호출하는 서버 액션이 맡는다(src/lib/admin.ts).
   updateTags(id: string, tagsInput: string): Archive | null { return this.repository.replaceTags(id, parseTags(tagsInput)); }
@@ -262,7 +258,6 @@ export class ArchiveService {
   }
   listOwned(ownerId: string, folderId?: string | null): Archive[] { return this.repository.listOwned(ownerId, folderId); }
   findOwnedById(ownerId: string, id: string): Archive | null { return this.repository.findOwnedById(ownerId, id); }
-  findPublicById(id: string): Archive | null { return this.repository.findPublicById(id); }
 
   private fail(id: string, code: CaptureFailureCode) {
     return this.repository.markFailed(id, code, CAPTURE_FAILURE_MESSAGES[code])!;
@@ -270,30 +265,14 @@ export class ArchiveService {
 
   findById(id: string): Archive | null { return this.repository.findById(id); }
 
-  async findContent(id: string, kind: SnapshotContentKind, ownerId?: string): Promise<{ archive: Archive; content: SnapshotContent } | null> {
-    return ownerId ? this.findOwnedContent(ownerId, id, kind) : this.findPublicContent(id, kind);
-  }
-
-  async findAsset(id: string, key: string, ownerId?: string): Promise<{ archive: Archive; stored: StoredAsset } | null> {
-    return ownerId ? this.findOwnedAsset(ownerId, id, key) : this.findPublicAsset(id, key);
-  }
-
-  async findPublicContent(id: string, kind: SnapshotContentKind): Promise<{ archive: Archive; content: SnapshotContent } | null> {
-    const archive = this.repository.findPublicById(id);
-    if (!archive || !archive.snapshot) return null;
-    return { archive, content: await this.store.read(id, kind) };
+  async findContent(id: string, kind: SnapshotContentKind, ownerId: string): Promise<{ archive: Archive; content: SnapshotContent } | null> {
+    return this.findOwnedContent(ownerId, id, kind);
   }
 
   async findOwnedContent(ownerId: string, id: string, kind: SnapshotContentKind): Promise<{ archive: Archive; content: SnapshotContent } | null> {
     const archive = this.repository.findOwnedById(ownerId, id);
     if (!archive || archive.status !== "saved" || !archive.snapshot) return null;
     return { archive, content: await this.store.read(id, kind) };
-  }
-
-  async findPublicAsset(id: string, key: string): Promise<{ archive: Archive; stored: StoredAsset } | null> {
-    const archive = this.repository.findPublicById(id);
-    if (!archive || !archive.snapshot) return null;
-    return { archive, stored: await this.store.readAsset(id, key) };
   }
 
   async findOwnedAsset(ownerId: string, id: string, key: string): Promise<{ archive: Archive; stored: StoredAsset } | null> {

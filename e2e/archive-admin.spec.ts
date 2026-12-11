@@ -17,7 +17,6 @@ test("SSO admin manages users, manual Pro subscriptions, archive tags, and delet
 
   await page.goto("/app");
   await page.getByLabel(/Folder/).selectOption({ label: folderName });
-  await page.getByLabel("Visibility").selectOption("public");
   await page.getByLabel(/URL/i).fill(`http://saved.fixture.test:3101/success?${run}`);
   await page.getByLabel(/Tags/).fill(`Old${run}, Keep${run}`);
   await page.getByRole("button", { name: /Add Archive|아카이브 추가/ }).click();
@@ -109,20 +108,12 @@ test("SSO admin manages users, manual Pro subscriptions, archive tags, and delet
   await expect(page.locator("aside .chip", { hasText: `#New ${run}` })).toBeVisible();
   await expect(page.locator("aside .chip", { hasText: `#Old${run}` })).toHaveCount(0);
 
-  await page.goto(`/archives?tag=new-${run}`);
-  await expect(page.locator(".public-archive-card")).toHaveCount(1);
-  await page.goto(`/archives?tag=old${run}`);
-  await expect(page.locator(".public-archive-card")).toHaveCount(0);
-
   await page.goto(detailUrl);
   await page.getByRole("button", { name: "아카이브 삭제" }).click();
   await expect(page.getByText("영구 삭제됩니다")).toBeVisible();
   await page.getByRole("button", { name: "영구 삭제" }).click();
-  await expect(page).toHaveURL(/\/archives\?deleted=1$/);
-  await expect(page.getByText("Archive deleted.")).toBeVisible();
+  await expect(page).toHaveURL(/\/library$/);
 
-  await page.goto(`/archives?tag=keep${run}`);
-  await expect(page.locator(".public-archive-card")).toHaveCount(0);
   await page.goto(detailUrl);
   await expect(page.getByText("아카이브를 찾을 수 없습니다")).toBeVisible();
   await expect(page.getByText("Fixture saved title")).toHaveCount(0);

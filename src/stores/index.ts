@@ -9,6 +9,5 @@ export {
   type ActiveModal,
   type ListSortOrder,
   type ListViewMode,
-  type ListVisibilityFilter,
   type UiState,
 } from "./ui-store";

@@ -27,7 +27,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocKey, Record<Locale, LegalDocument>>
         {
           heading: "1. Service Description",
           paragraphs: [
-            "InAmber allows you to save snapshots of publicly accessible web pages—including rendered views, sanitized reading views, and original HTML—into your personal library, organize them into folders, and optionally publish shareable links.",
+            "InAmber allows you to save snapshots of publicly accessible web pages—including rendered views, sanitized reading views, and original HTML—into your private personal library and organize them into folders.",
           ],
         },
         {
@@ -44,7 +44,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocKey, Record<Locale, LegalDocument>>
         {
           heading: "3. Content Ownership & Copyright",
           paragraphs: [
-            "Third-party web pages you archive remain the intellectual property of their respective owners. InAmber provides archiving tools for personal reference, research, and preservation. You are solely responsible for ensuring that any archive you mark as public complies with applicable copyright and privacy laws.",
+            "Third-party web pages you archive remain the intellectual property of their respective owners. InAmber provides private archiving tools for personal reference, research, and preservation. You are solely responsible for ensuring that your use of archived content complies with applicable copyright and privacy laws.",
           ],
         },
         {
@@ -76,7 +76,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocKey, Record<Locale, LegalDocument>>
         {
           heading: "1. 서비스 내용",
           paragraphs: [
-            "InAmber는 공개적으로 접근 가능한 웹 페이지의 렌더링 스냅숏, 정제된 리더 뷰, 원본 HTML을 개인 보관함에 저장하고 폴더로 정리하며, 사용자가 원할 경우 공개 링크로 공유할 수 있는 기능을 제공합니다.",
+            "InAmber는 공개적으로 접근 가능한 웹 페이지의 렌더링 스냅숏, 정제된 리더 뷰, 원본 HTML을 개인 비공개 보관함에 저장하고 폴더로 정리할 수 있는 기능을 제공합니다.",
           ],
         },
         {
@@ -93,7 +93,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocKey, Record<Locale, LegalDocument>>
         {
           heading: "3. 콘텐츠 권리 및 저작권",
           paragraphs: [
-            "저장된 제3자 웹 페이지의 지식재산권은 원저작자에게 귀속됩니다. InAmber는 개인 참고, 리서치 및 보존 목적의 도구를 제공하며, 아카이브를 공개 상태로 전환할 경우 관련 저작권법 및 개인정보 법령 준수 책임은 사용자에게 있습니다.",
+            "저장된 제3자 웹 페이지의 지식재산권은 원저작자에게 귀속됩니다. InAmber는 개인 참고, 리서치 및 보존 목적의 도구를 제공하며, 저장한 콘텐츠의 이용이 관련 저작권법 및 개인정보 법령을 준수하도록 관리할 책임은 사용자에게 있습니다.",
           ],
         },
         {
@@ -125,7 +125,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocKey, Record<Locale, LegalDocument>>
         {
           heading: "1. サービス内容",
           paragraphs: [
-            "InAmber は、公開されているウェブページのレンダリングスナップショット、リーダー表示、原文 HTML を個人のライブラリに保存し、フォルダ整理や任意の公開リンク共有を行うためのサービスです。",
+            "InAmber は、公開されているウェブページのレンダリングスナップショット、リーダー表示、原文 HTML を個人の非公開ライブラリに保存し、フォルダで整理するためのサービスです。",
           ],
         },
         {
@@ -142,7 +142,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocKey, Record<Locale, LegalDocument>>
         {
           heading: "3. 著作権および権利帰属",
           paragraphs: [
-            "保存された第三者のウェブページの知的財産権は各権利者に帰属します。InAmber は個人的な参照・調査・保存のためのツールを提供するものであり、アーカイブを公開設定にする場合は適用される著作権法および関連法令を遵守する責任がユーザーにあります。",
+            "保存された第三者のウェブページの知的財産権は各権利者に帰属します。InAmber は個人的な参照・調査・保存のためのツールを提供するものであり、保存したコンテンツの利用が適用される著作権法および関連法令を遵守する責任はユーザーにあります。",
           ],
         },
         {
@@ -174,7 +174,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocKey, Record<Locale, LegalDocument>>
         {
           heading: "1. 服务说明",
           paragraphs: [
-            "InAmber 允许你将公开可访问网页的渲染快照、纯净阅读视图与原始 HTML 保存至个人归档库，通过文件夹进行整理，并按需生成公开分享链接。",
+            "InAmber 允许你将公开可访问网页的渲染快照、纯净阅读视图与原始 HTML 保存至个人私密归档库，并通过文件夹进行整理。",
           ],
         },
         {
@@ -191,7 +191,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocKey, Record<Locale, LegalDocument>>
         {
           heading: "3. 内容归属与版权",
           paragraphs: [
-            "你所归档的第三方网页知识产权仍归原作者或权利人所有。InAmber 仅提供用于个人参考、研究和留存的归档工具；若你将某条归档设为公开，需自行确保符合适用的版权与隐私法规。",
+            "你所归档的第三方网页知识产权仍归原作者或权利人所有。InAmber 仅提供用于个人参考、研究和留存的私密归档工具，你需自行确保归档内容的使用符合适用的版权与隐私法规。",
           ],
         },
         {
@@ -229,20 +229,20 @@ export const LEGAL_DOCUMENTS: Record<LegalDocKey, Record<Locale, LegalDocument>>
           ],
           bullets: [
             "Account details provided via bini59 SSO (such as your email address, display name, and user identifier).",
-            "Content you explicitly save: submitted URLs, captured HTML, rendered assets, folders, tags, and visibility settings.",
+            "Content you explicitly save: submitted URLs, captured HTML, rendered assets, folders, and tags.",
             "Basic preference cookies such as your selected interface language (NEXT_LOCALE) and theme preference.",
           ],
         },
         {
           heading: "2. How We Use Your Data",
           paragraphs: [
-            "Your data is used strictly to authenticate your session, capture and render the pages you request, organize your personal library, and serve archives you explicitly mark as public. We do not sell your personal information or archived library to third parties.",
+            "Your data is used strictly to authenticate your session, capture and render the pages you request, and organize your personal library. We do not sell your personal information or archived library to third parties.",
           ],
         },
         {
-          heading: "3. Privacy by Default",
+          heading: "3. Private Storage",
           paragraphs: [
-            "All newly saved archives are private to your account by default. Only archives that you explicitly switch to public visibility can be viewed via public archive listings or share links.",
+            "All saved archives are private to your account. Only you (when signed in to your account) can view your saved archives, snapshots, and assets.",
           ],
         },
         {
@@ -272,20 +272,20 @@ export const LEGAL_DOCUMENTS: Record<LegalDocKey, Record<Locale, LegalDocument>>
           ],
           bullets: [
             "bini59 SSO를 통해 제공되는 계정 정보(이메일 주소, 표시 이름, 사용자 식별자)",
-            "사용자가 직접 저장한 콘텐츠: 요청 URL, 캡처된 HTML 및 렌더링 자산, 폴더, 태그, 공개 여부 설정",
+            "사용자가 직접 저장한 콘텐츠: 요청 URL, 캡처된 HTML 및 렌더링 자산, 폴더, 태그",
             "인터페이스 언어(NEXT_LOCALE) 및 테마 설정 등 기본 환경 쿠키",
           ],
         },
         {
           heading: "2. 개인정보의 이용 목적",
           paragraphs: [
-            "수집된 정보는 로그인 세션 인증, 요청한 웹 페이지의 스냅숏 캡처 및 렌더링, 개인 라이브러리 구성, 사용자가 공개로 지정한 아카이브 제공을 위해서만 사용됩니다. 이용자의 개인정보나 아카이브 데이터를 제3자에게 판매하지 않습니다.",
+            "수집된 정보는 로그인 세션 인증, 요청한 웹 페이지의 스냅숏 캡처 및 렌더링, 개인 라이브러리 구성을 위해서만 사용됩니다. 이용자의 개인정보나 아카이브 데이터를 제3자에게 판매하지 않습니다.",
           ],
         },
         {
-          heading: "3. 기본 비공개 원칙",
+          heading: "3. 개인 비공개 보관 원칙",
           paragraphs: [
-            "새로 저장되는 모든 아카이브는 기본적으로 본인만 접근할 수 있는 비공개 상태로 유지됩니다. 사용자가 명시적으로 공개 설정한 항목만 공개 아카이브 목록 또는 공유 링크를 통해 열람할 수 있습니다.",
+            "저장되는 모든 아카이브는 본인만 접근할 수 있는 비공개 상태로 유지됩니다. 로그인한 소유자 본인 외의 외부 사용자에게는 아카이브와 스냅숏이 공개되지 않습니다.",
           ],
         },
         {
@@ -315,20 +315,20 @@ export const LEGAL_DOCUMENTS: Record<LegalDocKey, Record<Locale, LegalDocument>>
           ],
           bullets: [
             "bini59 SSO を通じて提供されるアカウント情報（メールアドレス、表示名、ユーザー識別子）",
-            "ユーザーが保存したコンテンツ：対象 URL、取得した HTML およびアセット、フォルダ、タグ、公開設定",
+            "ユーザーが保存したコンテンツ：対象 URL、取得した HTML およびアセット、フォルダ、タグ",
             "表示言語（NEXT_LOCALE）やテーマ設定などの基本設定 Cookie",
           ],
         },
         {
           heading: "2. 情報の利用目的",
           paragraphs: [
-            "収集した情報は、セッション認証、リクエストされたページの取得・レンダリング、個人ライブラリの管理、およびユーザーが公開設定にしたアーカイブの配信にのみ使用します。個人情報を第三者へ販売することはありません。",
+            "収集した情報は、セッション認証、リクエストされたページの取得・レンダリング、および個人ライブラリの管理にのみ使用します。個人情報を第三者へ販売することはありません。",
           ],
         },
         {
-          heading: "3. デフォルト非公開",
+          heading: "3. 非公開保管の原則",
           paragraphs: [
-            "新しく保存されたアーカイブはすべてデフォルトで非公開です。ユーザーが明示的に公開へ切り替えた項目のみ、公開アーカイブ一覧や共有リンクから閲覧可能になります。",
+            "保存されたアーカイブはすべてアカウント所有者のみが閲覧できる非公開状態です。ログインしたご本人以外の外部ユーザーに公開されることはありません。",
           ],
         },
         {
@@ -358,20 +358,20 @@ export const LEGAL_DOCUMENTS: Record<LegalDocKey, Record<Locale, LegalDocument>>
           ],
           bullets: [
             "通过 bini59 SSO 提供的账户信息（如电子邮箱、显示名称及用户标识）。",
-            "你主动提交并保存的内容：目标 URL、抓取的 HTML 与静态资源、文件夹、标签及可见性设置。",
+            "你主动提交并保存的内容：目标 URL、抓取的 HTML 与静态资源、文件夹及标签。",
             "基础偏好 Cookie，例如界面语言（NEXT_LOCALE）与主题偏好设置。",
           ],
         },
         {
           heading: "2. 信息的使用方式",
           paragraphs: [
-            "你的数据仅用于登录会话认证、抓取并渲染你请求的网页、管理你的个人归档库，以及展示你主动设为公开的归档内容。我们不会向任何第三方出售你的个人信息或归档数据。",
+            "你的数据仅用于登录会话认证、抓取并渲染你请求的网页以及管理你的个人归档库。我们不会向任何第三方出售你的个人信息或归档数据。",
           ],
         },
         {
-          heading: "3. 默认私密保护",
+          heading: "3. 私密保存原则",
           paragraphs: [
-            "所有新建归档默认仅对你本人可见。只有当你明确将某条归档切换为公开状态时，它才会出现在公开归档列表或通过分享链接被访问。",
+            "所有保存的归档内容均仅对你本人私密可见。只有登录账户的所有者本人可以查阅已保存的归档、快照与资源。",
           ],
         },
         {

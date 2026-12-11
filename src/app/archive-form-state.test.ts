@@ -44,14 +44,12 @@ describe("formErrorForCaptureFailure", () => {
     data.set("url", " https://example.com/post ");
     data.set("tags", "개발, 읽을거리");
     data.set("folderId", "folder-1");
-    data.set("visibility", "public");
     data.set("returnTo", "/library/folder-1");
 
     expect(formContextFromData(data)).toEqual({
       url: " https://example.com/post ",
       tags: "개발, 읽을거리",
       folderId: "folder-1",
-      visibility: "public",
       returnTo: "/library/folder-1",
     });
   });

@@ -9,7 +9,7 @@ async function fixture(){const root=await mkdtemp(path.join(os.tmpdir(),"archive
 afterEach(async()=>{repos.splice(0).forEach(r=>r.close());await Promise.all(roots.splice(0).map(r=>rm(r,{recursive:true,force:true})))});
 const snapshot=(title:string,capturedAt="2026-01-01T00:00:00.000Z")=>({title,description:"desc",capturedAt,finalUrl:"https://example.com/final",byteLength:5});
 
-describe("SqliteArchiveRepository public library",()=>{
+describe("SqliteArchiveRepository",()=>{
   it("atomically claims only retryable failed archives for their owner", async () => {
     const { repo } = await fixture();
     const row = repo.createOrGet({ ownerId: "owner-1", originalUrl: "https://example.com/retry", normalizedUrl: "https://example.com/retry" }).archive;
@@ -33,11 +33,35 @@ describe("SqliteArchiveRepository public library",()=>{
     expect(repo.findById(timeout.id)).toMatchObject({ status: "failed", failureCode: "timeout" });
   });
 
-  it("lists saved only and searches title, URL and body without raw FTS syntax",async()=>{const {repo}=await fixture();const saved=repo.createOrGet({originalUrl:"https://example.com/needle-url",normalizedUrl:"https://example.com/needle-url"}).archive;repo.markSaved(saved.id,snapshot("Needle title"),"hidden body token");repo.createOrGet({originalUrl:"https://example.com/pending",normalizedUrl:"https://example.com/pending"});expect(repo.listPublic({}).items.map(x=>x.id)).toEqual([saved.id]);expect(repo.listPublic({q:"needle"}).total).toBe(1);expect(repo.listPublic({q:"hidden token"}).total).toBe(1);expect(()=>repo.listPublic({q:'" OR * NOT ('})).not.toThrow();});
-  it("merges tags for duplicate URLs and combines tag/search filters",async()=>{const {repo}=await fixture();const first=repo.createOrGet({originalUrl:"https://example.com/a",normalizedUrl:"https://example.com/a",tags:[{name:"News",slug:"news"}]}).archive;repo.createOrGet({originalUrl:"https://example.com/a",normalizedUrl:"https://example.com/a",tags:[{name:"Tech",slug:"tech"}]});repo.markSaved(first.id,snapshot("Searchable"),"body");expect(repo.findById(first.id)?.tags.map(t=>t.slug)).toEqual(["news","tech"]);expect(repo.listPublic({q:"searchable",tag:"tech"}).total).toBe(1);expect(repo.listPublic({tag:"missing"}).total).toBe(0);});
-  it("uses stable captured ordering and bounded pages",async()=>{const {repo}=await fixture();for(let i=0;i<22;i++){const row=repo.createOrGet({originalUrl:`https://example.com/${i}`,normalizedUrl:`https://example.com/${i}`}).archive;repo.markSaved(row.id,snapshot(`Title ${i}`,new Date(2026,0,1,0,0,i).toISOString()));}const first=repo.listPublic({page:-1});expect(first.page).toBe(1);expect(first.items).toHaveLength(20);expect(first.pageCount).toBe(2);expect(first.items[0].title).toBe("Title 21");expect(repo.listPublic({page:2}).items).toHaveLength(2);});
-  it("migrates idempotently and supports two connections",async()=>{const {root,repo}=await fixture();const second=new SqliteArchiveRepository(path.join(root,"db.sqlite"));repos.push(second);const row=repo.createOrGet({originalUrl:"https://example.com/a",normalizedUrl:"https://example.com/a"}).archive;second.markSaved(row.id,snapshot("Shared"),"multi connection");expect(repo.listPublic({q:"multi"}).total).toBe(1);});
-  it("rolls back budget, saved state, tags and FTS together when finalization fails",async()=>{const {repo}=await fixture();const limits={windowMs:60_000,maxSubmissions:10,maxStoredBytes:10,reserveBytes:10,timeoutMs:1_000};const reservation=repo.reserveBudget(limits)!;expect(()=>reservation.finalizeSaved({archiveId:"missing",snapshot:snapshot("Must rollback"),indexText:"must-not-index",tags:[{name:"News",slug:"news"}],byteLength:10})).toThrow("Archive is not pending");reservation.release();expect(repo.listPublic({q:"must-not-index",tag:"news"}).total).toBe(0);expect(repo.reserveBudget(limits)).not.toBeNull();});
+  it("always creates archives as private and merges tags for duplicate URLs", async () => {
+    const { repo } = await fixture();
+    const first = repo.createOrGet({ ownerId: "owner-1", originalUrl: "https://example.com/a", normalizedUrl: "https://example.com/a", tags: [{ name: "News", slug: "news" }] }).archive;
+    expect(first.visibility).toBe("private");
+    repo.createOrGet({ ownerId: "owner-1", originalUrl: "https://example.com/a", normalizedUrl: "https://example.com/a", tags: [{ name: "Tech", slug: "tech" }] });
+    repo.markSaved(first.id, snapshot("Searchable"), "body");
+    expect(repo.findById(first.id)?.tags.map((t) => t.slug)).toEqual(["news", "tech"]);
+    expect(repo.listOwned("owner-1").map((x) => x.id)).toEqual([first.id]);
+    expect(repo.findOwnedById("other-owner", first.id)).toBeNull();
+  });
+
+  it("migrates idempotently and supports two connections", async () => {
+    const { root, repo } = await fixture();
+    const second = new SqliteArchiveRepository(path.join(root, "db.sqlite"));
+    repos.push(second);
+    const row = repo.createOrGet({ ownerId: "owner-1", originalUrl: "https://example.com/a", normalizedUrl: "https://example.com/a" }).archive;
+    second.markSaved(row.id, snapshot("Shared"), "multi connection");
+    expect(repo.findOwnedById("owner-1", row.id)).toMatchObject({ status: "saved", visibility: "private" });
+  });
+
+  it("rolls back budget, saved state, tags and FTS together when finalization fails", async () => {
+    const { repo } = await fixture();
+    const limits = { windowMs: 60_000, maxSubmissions: 10, maxStoredBytes: 10, reserveBytes: 10, timeoutMs: 1_000 };
+    const reservation = repo.reserveBudget(limits)!;
+    expect(() => reservation.finalizeSaved({ archiveId: "missing", snapshot: snapshot("Must rollback"), indexText: "must-not-index", tags: [{ name: "News", slug: "news" }], byteLength: 10 })).toThrow("Archive is not pending");
+    reservation.release();
+    expect(repo.reserveBudget(limits)).not.toBeNull();
+  });
+
   it("releases a reservation when actual bytes exceed the final quota", async () => {
     const { repo } = await fixture();
     const limits = { windowMs: 60_000, maxSubmissions: 10, maxStoredBytes: 10, reserveBytes: 10, timeoutMs: 1_000 };
@@ -53,7 +77,6 @@ describe("SqliteArchiveRepository public library",()=>{
     })).toBeNull();
     expect(repo.reserveBudget(limits)).not.toBeNull();
   });
-  it("treats malformed tag filters as an empty safe filter boundary",async()=>{const {repo}=await fixture();const row=repo.createOrGet({originalUrl:"https://example.com/a",normalizedUrl:"https://example.com/a",tags:[{name:"News",slug:"news"}]}).archive;repo.markSaved(row.id,snapshot("Saved"));expect(repo.listPublic({tag:"NEWS"}).total).toBe(1);expect(repo.listPublic({tag:"news' OR 1=1 --"}).total).toBe(1);});
 });
 describe("SqliteArchiveRepository schema upgrade", () => {
   it("adds stored_bytes to a v5 database without losing rows", async () => {
@@ -68,13 +91,12 @@ describe("SqliteArchiveRepository schema upgrade", () => {
 
     const upgraded = new SqliteArchiveRepository(path.join(root, "db.sqlite"));
     repos.push(upgraded);
-    expect(upgraded.findById(row.id)).toMatchObject({ status: "saved", storedBytes: null });
-    expect(upgraded.listPublic({ q: "old" }).total).toBe(1);
+    expect(upgraded.findById(row.id)).toMatchObject({ status: "saved", storedBytes: null, visibility: "private" });
     expect(upgraded.deleteArchive(row.id)).toBe(true);
     expect(upgraded.listPendingFileCleanups()).toEqual([row.id]);
   });
 
-  it("upgrades a v6 database to v7 adding billing tables without losing rows", async () => {
+  it("upgrades a v6 database to v8 adding billing tables and converting public archives to private", async () => {
     const { root, repo } = await fixture();
     repo.upsertUser({ id: "u-v6", email: "v6@example.com", name: "V6", avatarUrl: null, membershipRole: "member", membershipStatus: "active" });
     const folder = repo.createFolder("u-v6", "Saved");
@@ -84,18 +106,20 @@ describe("SqliteArchiveRepository schema upgrade", () => {
 
     const { DatabaseSync } = await import("node:sqlite");
     const raw = new DatabaseSync(path.join(root, "db.sqlite"));
-    raw.exec("DROP TABLE subscriptions; DROP TABLE billing_webhook_events; PRAGMA user_version=6;");
+    raw.exec("UPDATE archives SET visibility='public'; CREATE INDEX IF NOT EXISTS archives_public_order ON archives(visibility,status,captured_at DESC,id DESC); DROP TABLE subscriptions; DROP TABLE billing_webhook_events; PRAGMA user_version=6;");
     raw.close();
 
     const upgraded = new SqliteArchiveRepository(path.join(root, "db.sqlite"));
     repos.push(upgraded);
-    expect(upgraded.findById(row.id)).toMatchObject({ status: "saved", folderId: folder.id });
+    expect(upgraded.findById(row.id)).toMatchObject({ status: "saved", folderId: folder.id, visibility: "private" });
     expect(upgraded.listFolders("u-v6")).toHaveLength(1);
     expect(upgraded.getSubscription("u-v6")).toBeNull();
     expect(upgraded.recordWebhookEventIfNew("evt-v6-upgrade", "subscription.created")).toBe(true);
 
     const check = new DatabaseSync(path.join(root, "db.sqlite"));
-    expect((check.prepare("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(7);
+    expect((check.prepare("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(8);
+    expect((check.prepare("SELECT visibility FROM archives WHERE id=?").get(row.id) as { visibility: string }).visibility).toBe("private");
+    expect(check.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name='archives_public_order'").get()).toBeUndefined();
     check.close();
   });
 });

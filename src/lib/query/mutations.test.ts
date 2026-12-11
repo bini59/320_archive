@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Archive, Folder } from "@/lib/archive/types";
 import type { FolderArchivesPayload } from "./api";
-import { createArchiveMutationOptions, setArchiveVisibilityMutationOptions } from "./archives";
+import { createArchiveMutationOptions } from "./archives";
 import { createFolderMutationOptions, deleteFolderMutationOptions, renameFolderMutationOptions } from "./folders";
 import { queryKeys } from "./keys";
 import { createQueryClient } from "./query-client";
@@ -107,38 +107,19 @@ describe("query mutations and cache sync", () => {
     expect(queryClient.getQueryData(queryKeys.folders.archives("f1"))).toBeUndefined();
   });
 
-  it("setArchiveVisibilityMutationOptions optimistically updates folder archives and detail and rolls back on error", async () => {
-    queryClient.setQueryData<FolderArchivesPayload>(queryKeys.folders.archives("f1"), {
-      folder: FOLDER_1,
-      archives: [ARCHIVE_1],
-    });
-    queryClient.setQueryData<Archive>(queryKeys.archives.detail("a1"), ARCHIVE_1);
-    const options = setArchiveVisibilityMutationOptions(queryClient, "f1");
-
-    const context = await options.onMutate?.({ id: "a1", visibility: "public" }, {} as never);
-    expect(queryClient.getQueryData<FolderArchivesPayload>(queryKeys.folders.archives("f1"))?.archives[0]?.visibility).toBe("public");
-    expect(queryClient.getQueryData<Archive>(queryKeys.archives.detail("a1"))?.visibility).toBe("public");
-
-    options.onError?.(new Error("network"), { id: "a1", visibility: "public" }, context, {} as never);
-    expect(queryClient.getQueryData<FolderArchivesPayload>(queryKeys.folders.archives("f1"))?.archives[0]?.visibility).toBe("private");
-    expect(queryClient.getQueryData<Archive>(queryKeys.archives.detail("a1"))?.visibility).toBe("private");
-  });
-
-  it("createArchiveMutationOptions caches detail and invalidates folder and public lists", () => {
+  it("createArchiveMutationOptions caches detail and invalidates folder archives", () => {
     const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
     const options = createArchiveMutationOptions(queryClient);
-    const publicArchive: Archive = { ...ARCHIVE_1, visibility: "public" };
 
     options.onSuccess?.(
-      { archive: publicArchive, created: true },
-      { url: publicArchive.originalUrl, folderId: "f1", visibility: "public" },
+      { archive: ARCHIVE_1, created: true },
+      { url: ARCHIVE_1.originalUrl, folderId: "f1" },
       undefined,
       {} as never,
     );
 
-    expect(queryClient.getQueryData<Archive>(queryKeys.archives.detail("a1"))).toEqual(publicArchive);
+    expect(queryClient.getQueryData<Archive>(queryKeys.archives.detail("a1"))).toEqual(ARCHIVE_1);
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: queryKeys.folders.archives("f1") });
-    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: queryKeys.archives.lists() });
   });
 
   it("syncInitialDataToCache updates an already-cached query within staleTime unless a mutation is in-flight", () => {
@@ -155,7 +136,7 @@ describe("query mutations and cache sync", () => {
   });
 
   it("isNextRedirectError detects Next.js redirect errors only", () => {
-    expect(isNextRedirectError({ digest: "NEXT_REDIRECT;replace;/archives?deleted=1;303;" })).toBe(true);
+    expect(isNextRedirectError({ digest: "NEXT_REDIRECT;replace;/library?deleted=1;303;" })).toBe(true);
     expect(isNextRedirectError(new Error("normal error"))).toBe(false);
     expect(isNextRedirectError(null)).toBe(false);
   });

@@ -1,19 +1,12 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("responsive archive lists", () => {
-  test("keeps the public search toolbar and empty result usable on a narrow viewport", async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 700 });
-    await page.goto("/archives?q=does-not-exist-in-this-test");
+  test("returns 404 for the removed /archives public page and hides public links on landing", async ({ page }) => {
+    const response = await page.goto("/archives");
+    expect(response?.status()).toBe(404);
 
-    const toolbar = page.locator(".public-archives-toolbar");
-    await expect(toolbar).toBeVisible();
-    await expect(page.getByRole("searchbox", { name: "Search archives" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Search", exact: true })).toBeVisible();
-    await expect(page.locator(".public-archives-empty")).toContainText("No results found");
-
-    const pageWidth = await page.evaluate(() => document.documentElement.clientWidth);
-    expect(await page.locator(".public-archives-page").evaluate((element) => element.scrollWidth)).toBeLessThanOrEqual(pageWidth);
-    expect(await toolbar.evaluate((element) => element.scrollWidth)).toBeLessThanOrEqual(pageWidth);
+    await page.goto("/");
+    await expect(page.locator('a[href="/archives"]')).toHaveCount(0);
   });
 
   test("wraps long folder names without horizontal overflow on mobile", async ({ page }) => {

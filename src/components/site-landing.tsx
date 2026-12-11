@@ -187,12 +187,6 @@ export async function SiteLanding({
               <span>{t("primaryCta")}</span>
               <ArrowRightIcon size={15} />
             </Link>
-            <Link
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-line-strong bg-raise px-5 text-sm font-medium text-fg no-underline transition-colors hover:bg-panel-2 hover:no-underline"
-              href="/archives"
-            >
-              {t("secondaryCta")}
-            </Link>
           </div>
           <p className="mt-4 text-xs text-fg-3">{t("heroTrustNote")}</p>
         </div>

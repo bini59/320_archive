@@ -50,7 +50,6 @@ export function ArchiveAdminPanel({ archiveId, tags }: { archiveId: string; tags
   useEffect(() => {
     if (tagState.kind === "success") {
       void queryClient.invalidateQueries({ queryKey: queryKeys.archives.detail(archiveId) });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.archives.lists() });
     }
   }, [archiveId, queryClient, tagState]);
 
@@ -81,7 +80,7 @@ export function ArchiveAdminPanel({ archiveId, tags }: { archiveId: string; tags
 
       <div className="archive-admin-delete mt-3">
         {deleted ? (
-          <Link className="btn btn-sm" href="/archives">목록으로</Link>
+          <Link className="btn btn-sm" href="/library">목록으로</Link>
         ) : confirming ? (
           <form action={deleteAction}>
             <input name="archiveId" type="hidden" value={archiveId} />

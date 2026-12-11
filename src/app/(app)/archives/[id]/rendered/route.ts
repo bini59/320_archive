@@ -1,5 +1,6 @@
 import { connection } from "next/server";
-import { verifySession } from "@/lib/auth";
+import { isAdminIdentity } from "@/lib/admin";
+import { AuthConfigurationError, AuthUnavailableError, verifySession } from "@/lib/auth";
 
 import { getArchiveService } from "@/lib/archive/service";
 import { SnapshotContentNotFoundError } from "@/lib/archive/types";
@@ -14,6 +15,13 @@ const CONTENT_HEADERS = {
   "X-Content-Type-Options": "nosniff",
 } as const;
 
+function unauthorized(): Response {
+  return new Response("Unauthorized", {
+    status: 401,
+    headers: { "Cache-Control": "private, no-store", "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" },
+  });
+}
+
 function unavailable(): Response {
   return new Response("Not found", {
     status: 404,
@@ -27,13 +35,29 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
   await connection();
   try {
-    const sid = request.headers.get("cookie")?.match(/(?:^|;\s*)sid=([^;]+)/)?.[1];
-    const identity = await verifySession(sid);
+    const cookieHeader = request.headers.get("cookie");
+    const sid = cookieHeader?.match(/(?:^|;\s*)sid=([^;]+)/)?.[1];
+    let identity = null;
+    try {
+      identity = await verifySession(sid);
+    } catch (error) {
+      if (error instanceof AuthConfigurationError || error instanceof AuthUnavailableError) {
+        return new Response("Service unavailable", {
+          status: 503,
+          headers: { "Cache-Control": "private, no-store", "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" },
+        });
+      }
+      throw error;
+    }
+    const admin = isAdminIdentity(identity);
     const ownerId = identity?.membership?.status === "active" ? identity.userId : undefined;
+    if (!ownerId && !admin) return unauthorized();
     const service = getArchiveService();
-    const result = ownerId
-      ? (await service.findOwnedContent(ownerId, id, "rendered")) ?? (await service.findPublicContent(id, "rendered"))
-      : await service.findPublicContent(id, "rendered");
+    let result = ownerId ? await service.findOwnedContent(ownerId, id, "rendered") : null;
+    if (!result && admin) {
+      const archive = service.findById(id);
+      result = archive ? await service.findOwnedContent(archive.ownerId, id, "rendered") : null;
+    }
     if (!result) return unavailable();
     return new Response(new Blob([new Uint8Array(result.content.bytes)], { type: "text/html; charset=utf-8" }), { headers: CONTENT_HEADERS });
   } catch (error) {

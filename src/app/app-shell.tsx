@@ -17,7 +17,7 @@ async function currentIdentity() {
 export async function AppShell({ children }: Readonly<{ children: React.ReactNode }>) {
   const identity = await currentIdentity();
 
-  // Public visitors (shared archive links) get the page without the signed-in shell.
+  // Unauthenticated visitors (e.g. /admin sign-in) get the page without the signed-in shell.
   if (!identity) return <main className="w-full max-w-[1240px] px-[22px] pt-[26px] pb-[60px]">{children}</main>;
 
   const { userId, email, name, avatarUrl } = identity;

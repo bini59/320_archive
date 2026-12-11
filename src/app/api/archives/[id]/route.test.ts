@@ -1,23 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const findOwnedById = vi.fn();
-const findPublicById = vi.fn();
-const setVisibility = vi.fn();
 const verifySession = vi.fn();
 const cookieGet = vi.fn();
-const revalidateTag = vi.fn();
 
 vi.mock("next/headers", () => ({
   cookies: vi.fn().mockResolvedValue({ get: cookieGet }),
 }));
-vi.mock("next/cache", () => ({ revalidateTag }));
 vi.mock("@/lib/auth", () => ({
   AuthConfigurationError: class AuthConfigurationError extends Error {},
   AuthUnavailableError: class AuthUnavailableError extends Error {},
   verifySession,
 }));
 vi.mock("@/lib/archive/service", () => ({
-  getArchiveService: () => ({ findOwnedById, findPublicById, setVisibility }),
+  getArchiveService: () => ({ findOwnedById }),
 }));
 
 const VALID_ID = "123e4567-e89b-42d3-a456-426614174000";
@@ -25,57 +21,49 @@ const VALID_ID = "123e4567-e89b-42d3-a456-426614174000";
 describe("/api/archives/[id]", () => {
   beforeEach(() => {
     findOwnedById.mockReset();
-    findPublicById.mockReset();
-    setVisibility.mockReset();
     verifySession.mockReset();
     cookieGet.mockReset();
-    revalidateTag.mockReset();
   });
 
-  it("rejects non-UUID archive IDs with 404", async () => {
+  it("returns 401 when unauthenticated", async () => {
+    verifySession.mockResolvedValue(null);
+    const { GET } = await import("./route");
+    const response = await GET(new Request(`http://localhost/api/archives/${VALID_ID}`), {
+      params: Promise.resolve({ id: VALID_ID }),
+    });
+    expect(response.status).toBe(401);
+    expect(findOwnedById).not.toHaveBeenCalled();
+  });
+
+  it("rejects non-UUID archive IDs with 404 for authenticated users", async () => {
+    cookieGet.mockReturnValue({ value: "sid-1" });
+    verifySession.mockResolvedValue({ userId: "u1", membership: { status: "active" } });
+
     const { GET } = await import("./route");
     const response = await GET(new Request("http://localhost/api/archives/bad-id"), {
       params: Promise.resolve({ id: "bad-id" }),
     });
     expect(response.status).toBe(404);
+    expect(findOwnedById).not.toHaveBeenCalled();
   });
 
-  it("updates visibility and revalidates public-archives tag", async () => {
+  it("returns owned archive for authenticated owner and 404 for others", async () => {
     cookieGet.mockReturnValue({ value: "sid-1" });
     verifySession.mockResolvedValue({ userId: "u1", membership: { status: "active" } });
-    setVisibility.mockReturnValue(true);
+    const archive = { id: VALID_ID, ownerId: "u1", visibility: "private", status: "saved" };
+    findOwnedById.mockReturnValueOnce(archive).mockReturnValueOnce(null);
 
-    const { PATCH } = await import("./route");
-    const response = await PATCH(
-      new Request(`http://localhost/api/archives/${VALID_ID}`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ visibility: "public" }),
-      }),
-      { params: Promise.resolve({ id: VALID_ID }) },
-    );
+    const { GET } = await import("./route");
+    const ok = await GET(new Request(`http://localhost/api/archives/${VALID_ID}`), {
+      params: Promise.resolve({ id: VALID_ID }),
+    });
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ archive });
+    expect(findOwnedById).toHaveBeenCalledWith("u1", VALID_ID);
 
-    expect(response.status).toBe(200);
-    expect(setVisibility).toHaveBeenCalledWith("u1", VALID_ID, "public");
-    expect(revalidateTag).toHaveBeenCalledWith("public-archives", "max");
-    expect(await response.json()).toEqual({ id: VALID_ID, visibility: "public" });
-  });
-
-  it("rejects invalid visibility payload with 400", async () => {
-    cookieGet.mockReturnValue({ value: "sid-1" });
-    verifySession.mockResolvedValue({ userId: "u1", membership: { status: "active" } });
-
-    const { PATCH } = await import("./route");
-    const response = await PATCH(
-      new Request(`http://localhost/api/archives/${VALID_ID}`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ visibility: "unlisted" }),
-      }),
-      { params: Promise.resolve({ id: VALID_ID }) },
-    );
-
-    expect(response.status).toBe(400);
-    expect(setVisibility).not.toHaveBeenCalled();
+    const notOwned = await GET(new Request(`http://localhost/api/archives/${VALID_ID}`), {
+      params: Promise.resolve({ id: VALID_ID }),
+    });
+    expect(notOwned.status).toBe(404);
   });
 });

@@ -1,7 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
-import { ARCHIVE_LIST_MAX_PAGE, ARCHIVE_LIST_PAGE_SIZE, ARCHIVE_SEARCH_MAX_TOKENS, ARCHIVE_SEARCH_QUERY_MAX_LENGTH, ARCHIVE_STATUSES, CAPTURE_FAILURE_MESSAGES, RETRYABLE_CAPTURE_FAILURE_CODES, type AdminUserRecord, type Archive, type ArchiveRepository, type ArchiveVisibility, type CaptureFailureCode, type Folder, type PublicArchiveItem, type PublicArchiveQuery, type Snapshot, type Tag, type User } from "./types";
-import { normalizeTagSlug } from "./tags";
+import { ARCHIVE_STATUSES, CAPTURE_FAILURE_MESSAGES, RETRYABLE_CAPTURE_FAILURE_CODES, type AdminUserRecord, type Archive, type ArchiveRepository, type CaptureFailureCode, type Folder, type Snapshot, type Tag, type User } from "./types";
 import { BILLING_INTERVALS, PLAN_IDS, SUBSCRIPTION_STATUSES, type BillingInterval, type PlanId, type Subscription, type SubscriptionStatus, type UpsertSubscriptionInput, type UserUsage } from "../billing/plans";
 type Row = Record<string, unknown>;
 const str = (v: unknown) => typeof v === "string" ? v : null;
@@ -32,7 +31,7 @@ function subscription(row: Row): Subscription {
 function archive(row: Row, tags: Tag[] = []): Archive {
   const status = String(row.status) as Archive["status"];
   if (!ARCHIVE_STATUSES.includes(status)) throw new Error("Unknown status");
-  return { id: String(row.id), ownerId: String(row.owner_id), folderId: str(row.folder_id), visibility: String(row.visibility) as ArchiveVisibility, originalUrl: String(row.original_url), normalizedUrl: String(row.normalized_url), status, createdAt: String(row.created_at), snapshot: status === "saved" ? { title: str(row.title), description: str(row.description), capturedAt: String(row.captured_at), finalUrl: String(row.final_url), byteLength: Number(row.byte_length) } : null, storedBytes: row.stored_bytes === null || row.stored_bytes === undefined ? null : Number(row.stored_bytes), failureCode: str(row.failure_code) as CaptureFailureCode | null, failureMessage: str(row.failure_message), tags };
+  return { id: String(row.id), ownerId: String(row.owner_id), folderId: str(row.folder_id), visibility: "private", originalUrl: String(row.original_url), normalizedUrl: String(row.normalized_url), status, createdAt: String(row.created_at), snapshot: status === "saved" ? { title: str(row.title), description: str(row.description), capturedAt: String(row.captured_at), finalUrl: String(row.final_url), byteLength: Number(row.byte_length) } : null, storedBytes: row.stored_bytes === null || row.stored_bytes === undefined ? null : Number(row.stored_bytes), failureCode: str(row.failure_code) as CaptureFailureCode | null, failureMessage: str(row.failure_message), tags };
 }
 
 export class SqliteArchiveRepository implements ArchiveRepository {
@@ -63,7 +62,6 @@ export class SqliteArchiveRepository implements ArchiveRepository {
         CREATE TABLE IF NOT EXISTS archive_tags(archive_id TEXT NOT NULL REFERENCES archives(id) ON DELETE CASCADE,tag_id INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,PRIMARY KEY(archive_id,tag_id)) STRICT;
         CREATE VIRTUAL TABLE IF NOT EXISTS archive_search USING fts5(archive_id UNINDEXED,title,original_url,body);
         CREATE INDEX IF NOT EXISTS archives_owner_order ON archives(owner_id,folder_id,created_at DESC,id DESC);
-        CREATE INDEX IF NOT EXISTS archives_public_order ON archives(visibility,status,captured_at DESC,id DESC);
         CREATE INDEX IF NOT EXISTS archive_tags_by_tag ON archive_tags(tag_id,archive_id);
         CREATE TABLE IF NOT EXISTS archive_file_cleanups(archive_id TEXT PRIMARY KEY,requested_at TEXT NOT NULL) STRICT;
         CREATE TABLE IF NOT EXISTS subscriptions(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,plan TEXT NOT NULL CHECK(plan IN ('free','pro')),billing_interval TEXT CHECK(billing_interval IN ('month','year')),status TEXT NOT NULL CHECK(status IN ('active','trialing','past_due','canceled','revoked','incomplete','none')),polar_customer_id TEXT,polar_subscription_id TEXT UNIQUE,polar_product_id TEXT,current_period_end TEXT,cancel_at_period_end INTEGER NOT NULL DEFAULT 0 CHECK(cancel_at_period_end IN (0,1)),updated_at TEXT NOT NULL) STRICT;
@@ -75,7 +73,11 @@ export class SqliteArchiveRepository implements ArchiveRepository {
       const columns = Array.from((this.database.prepare("PRAGMA table_info(archives)") as any).all() as Iterable<Row>, r => String(r.name));
       if (!columns.includes("stored_bytes")) this.database.exec("ALTER TABLE archives ADD COLUMN stored_bytes INTEGER");
       // v7: 사용자별 구독(subscriptions)과 결제 웹훅 멱등성 테이블(billing_webhook_events)을 추가한다.
-      this.database.exec("PRAGMA user_version=7");
+      // v8: 공개 공유 기능 전면 삭제 — 기존 공개 아카이브를 모두 비공개('private')로 전환하고 공개 인덱스를 제거한다.
+      if (version < 8) {
+        this.database.exec("UPDATE archives SET visibility='private' WHERE visibility!='private'; DROP INDEX IF EXISTS archives_public_order;");
+      }
+      this.database.exec("PRAGMA user_version=8");
       this.database.exec("COMMIT");
     } catch (error) {
       this.database.exec("ROLLBACK");
@@ -126,16 +128,15 @@ export class SqliteArchiveRepository implements ArchiveRepository {
   // 폴더·아카이브·태그 연결은 FK CASCADE 로 함께 지워진다. FTS 색인(archive_search)은 FK 가 없어 먼저 지운다.
   deleteUser(id: string) { this.database.exec("BEGIN IMMEDIATE"); try { this.database.prepare("DELETE FROM archive_search WHERE archive_id IN (SELECT id FROM archives WHERE owner_id=?)").run(id); this.database.prepare("DELETE FROM users WHERE id=?").run(id); this.database.exec("COMMIT"); } catch (error) { this.database.exec("ROLLBACK"); throw error; } }
   renameFolder(ownerId: string, id: string, name: string) { const clean = name.trim(); if (!clean || clean.length > 100) throw new Error("Invalid folder"); const result = this.database.prepare("UPDATE folders SET name=?,updated_at=? WHERE id=? AND owner_id=?").run(clean, new Date().toISOString(), id, ownerId); if (Number(result.changes) !== 1) return null; const row = this.database.prepare("SELECT * FROM folders WHERE id=? AND owner_id=?").get(id, ownerId) as Row; return { id: String(row.id), ownerId: String(row.owner_id), name: String(row.name), createdAt: String(row.created_at), updatedAt: String(row.updated_at) }; }
-  setVisibility(ownerId: string, id: string, visibility: ArchiveVisibility) { return Number(this.database.prepare("UPDATE archives SET visibility=? WHERE id=? AND owner_id=?").run(visibility, id, ownerId).changes) === 1; }
 
-  createOrGet(i: { ownerId?: string; folderId?: string | null; visibility?: ArchiveVisibility; originalUrl: string; normalizedUrl: string; tags?: Tag[] }): { archive: Archive; created: boolean } {
+  createOrGet(i: { ownerId?: string; folderId?: string | null; originalUrl: string; normalizedUrl: string; tags?: Tag[] }): { archive: Archive; created: boolean } {
     if (process.env.NODE_ENV === "production" && !i.ownerId) throw new Error("Archive owner is required");
     const ownerId = i.ownerId ?? "e2e";
     if (!this.findUser(ownerId)) this.upsertUser({ id: ownerId, email: null, name: ownerId, avatarUrl: null, membershipRole: "member", membershipStatus: "active" });
     if (i.folderId && !this.database.prepare("SELECT id FROM folders WHERE id=? AND owner_id=?").get(i.folderId, ownerId)) throw new Error("Invalid folder");
     this.database.exec("BEGIN IMMEDIATE");
     try {
-      const result = this.database.prepare("INSERT OR IGNORE INTO archives(id,owner_id,folder_id,visibility,original_url,normalized_url,status,created_at) VALUES(?,?,?,?,?,?,?,?)").run(randomUUID(), ownerId, i.folderId ?? null, i.visibility ?? (i.ownerId ? "private" : "public"), i.originalUrl, i.normalizedUrl, "pending", new Date().toISOString());
+      const result = this.database.prepare("INSERT OR IGNORE INTO archives(id,owner_id,folder_id,visibility,original_url,normalized_url,status,created_at) VALUES(?,?,?,'private',?,?,?,?)").run(randomUUID(), ownerId, i.folderId ?? null, i.originalUrl, i.normalizedUrl, "pending", new Date().toISOString());
       let row = this.database.prepare("SELECT * FROM archives WHERE owner_id=? AND normalized_url=?").get(ownerId, i.normalizedUrl) as Row;
       let created = Number(result.changes) === 1;
       if (!created && row.status === "failed") {
@@ -151,7 +152,6 @@ export class SqliteArchiveRepository implements ArchiveRepository {
   findById(id: string) { const r = this.database.prepare("SELECT * FROM archives WHERE id=?").get(id) as Row | undefined; return r ? archive(r, this.tags(id)) : null; }
   findOwnedById(ownerId: string, id: string) { const r = this.database.prepare("SELECT * FROM archives WHERE id=? AND owner_id=?").get(id, ownerId) as Row | undefined; return r ? archive(r, this.tags(id)) : null; }
   findOwnedByNormalizedUrl(ownerId: string, normalizedUrl: string) { const r = this.database.prepare("SELECT * FROM archives WHERE owner_id=? AND normalized_url=?").get(ownerId, normalizedUrl) as Row | undefined; return r ? archive(r, this.tags(String(r.id))) : null; }
-  findPublicById(id: string) { const r = this.database.prepare("SELECT * FROM archives WHERE id=? AND visibility='public' AND status='saved'").get(id) as Row | undefined; return r ? archive(r, this.tags(id)) : null; }
   listOwned(ownerId: string, folderId?: string | null) { const rows = (this.database.prepare(`SELECT * FROM archives WHERE owner_id=? ${folderId === undefined ? "" : "AND folder_id IS ?"} ORDER BY created_at DESC,id DESC`) as any).all(...(folderId === undefined ? [ownerId] : [ownerId, folderId])) as Iterable<Row>; return Array.from(rows, r => archive(r, this.tags(String(r.id)))); }
 
   private saveArchive(id: string, s: Snapshot, indexText: string, tags: Tag[], storedBytes: number | null = null) {
@@ -177,7 +177,6 @@ export class SqliteArchiveRepository implements ArchiveRepository {
       throw error;
     }
   }
-  listPublic(i: PublicArchiveQuery) { const page = Math.min(ARCHIVE_LIST_MAX_PAGE, Math.max(1, Number.isSafeInteger(i.page) ? i.page! : 1)), tag = normalizeTagSlug(i.tag) ?? "", tokens = (i.q ?? "").slice(0, ARCHIVE_SEARCH_QUERY_MAX_LENGTH).normalize("NFKC").match(/[\p{L}\p{N}]+/gu)?.slice(0, ARCHIVE_SEARCH_MAX_TOKENS) ?? [], match = tokens.map(t => `"${t.replaceAll('"', '""')}"`).join(" AND "), joins = `${match ? "JOIN archive_search f ON f.archive_id=a.id" : ""} ${tag ? "JOIN archive_tags at ON at.archive_id=a.id JOIN tags filter_tag ON filter_tag.id=at.tag_id" : ""}`, where = `a.status='saved' AND a.visibility='public' ${match ? "AND archive_search MATCH ?" : ""} ${tag ? "AND filter_tag.slug=?" : ""}`, params = [...(match ? [match] : []), ...(tag ? [tag] : [])]; const total = Number((this.database.prepare(`SELECT COUNT(DISTINCT a.id) value FROM archives a ${joins} WHERE ${where}`).get(...params) as Row).value); const rows = (this.database.prepare(`SELECT DISTINCT a.id,a.original_url,a.title,a.description,a.captured_at FROM archives a ${joins} WHERE ${where} ORDER BY a.captured_at DESC,a.id DESC LIMIT ? OFFSET ?`) as any).all(...params, ARCHIVE_LIST_PAGE_SIZE, (page - 1) * ARCHIVE_LIST_PAGE_SIZE) as Iterable<Row>; return { items: Array.from(rows, r => ({ id: String(r.id), originalUrl: String(r.original_url), title: str(r.title), description: str(r.description), capturedAt: String(r.captured_at), tags: this.tags(String(r.id)) } as PublicArchiveItem)), total, page, pageSize: ARCHIVE_LIST_PAGE_SIZE, pageCount: Math.ceil(total / ARCHIVE_LIST_PAGE_SIZE) }; }
 
   reserveBudget(i: { windowMs: number; maxSubmissions: number; maxStoredBytes: number; reserveBytes: number; timeoutMs: number }) {
     this.database.exec("BEGIN IMMEDIATE");

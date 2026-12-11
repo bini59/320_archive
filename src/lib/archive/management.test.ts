@@ -59,10 +59,7 @@ describe("archive deletion", () => {
 
     expect(usedBytes()).toBe(afterKept);
     expect(service.findById(gone.id)).toBeNull();
-    expect(service.findPublicById(gone.id)).toBeNull();
-    expect(service.listPublic({}).items.map((item) => item.id)).toEqual([kept.id]);
-    expect(service.listPublic({ q: "needle" }).items.map((item) => item.id)).toEqual([kept.id]);
-    expect(service.listPublic({ tag: "only-gone" }).total).toBe(0);
+    expect(service.listOwned("e2e").map((item) => item.id)).toEqual([kept.id]);
     expect(linkCount(gone.id)).toBe(0);
     expect(ftsCount(gone.id)).toBe(0);
     expect(tagSlugs()).toEqual(["shared"]);
@@ -128,8 +125,6 @@ describe("archive tag editing", () => {
 
     expect(updated.tags).toEqual([...parseTags(input)].sort((a, b) => a.slug.localeCompare(b.slug)));
     expect(tagSlugs()).toEqual(["foo-bar", "news", "shared"]);
-    expect(service.listPublic({ tag: "old" }).total).toBe(0);
-    expect(service.listPublic({ tag: "news" }).items.map((item) => item.id)).toEqual([archive.id]);
 
     expect(service.updateTags(archive.id, "")!.tags).toEqual([]);
     expect(tagSlugs()).toEqual(["shared"]);

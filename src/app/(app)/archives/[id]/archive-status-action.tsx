@@ -20,7 +20,6 @@ export function ArchiveStatusAction({ archiveId, retryable }: { archiveId: strin
     return () => {
       if (!pendingRef.current) return;
       void queryClient.invalidateQueries({ queryKey: queryKeys.archives.detail(archiveId) });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.archives.lists() });
       void queryClient.invalidateQueries({ queryKey: queryKeys.folders.all });
     };
   }, [archiveId, queryClient]);
@@ -28,7 +27,6 @@ export function ArchiveStatusAction({ archiveId, retryable }: { archiveId: strin
   useEffect(() => {
     if (!state.archiveId) return;
     void queryClient.invalidateQueries({ queryKey: queryKeys.archives.detail(archiveId) });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.archives.lists() });
     void queryClient.invalidateQueries({ queryKey: queryKeys.folders.all });
   }, [archiveId, queryClient, state.archiveId]);
 

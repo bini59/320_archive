@@ -51,12 +51,12 @@ describe("proxy", () => {
     expect(mocks.verifySession).not.toHaveBeenCalled();
   });
 
-  it("allows public routes without checking auth", async () => {
+  it("skips proxy auth on non-/app routes where handlers enforce their own auth", async () => {
     const rootResponse = await proxy(new NextRequest("https://archive.example.test/"));
-    const shareResponse = await proxy(new NextRequest("https://archive.example.test/archives/11111111-1111-4111-8111-111111111111"));
+    const archiveDetailResponse = await proxy(new NextRequest("https://archive.example.test/archives/11111111-1111-4111-8111-111111111111"));
 
     expect(rootResponse.status).toBe(200);
-    expect(shareResponse.status).toBe(200);
+    expect(archiveDetailResponse.status).toBe(200);
     expect(mocks.verifySession).not.toHaveBeenCalled();
   });
 

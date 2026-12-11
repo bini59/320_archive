@@ -11,7 +11,6 @@ describe("useUiStore", () => {
       activeModal: null,
       listViewMode: "grid",
       listSort: "newest",
-      listVisibilityFilter: "all",
     });
   });
 
@@ -53,18 +52,15 @@ describe("useUiStore", () => {
     expect(useUiStore.getState().activeModal).toBeNull();
   });
 
-  it("updates list view mode, sort order, and visibility filter and resets filters", () => {
+  it("updates list view mode and sort order and resets filters", () => {
     useUiStore.getState().setListViewMode("list");
     useUiStore.getState().setListSort("title");
-    useUiStore.getState().setListVisibilityFilter("public");
 
     expect(useUiStore.getState().listViewMode).toBe("list");
     expect(useUiStore.getState().listSort).toBe("title");
-    expect(useUiStore.getState().listVisibilityFilter).toBe("public");
 
     useUiStore.getState().resetListFilters();
     expect(useUiStore.getState().listViewMode).toBe("list");
     expect(useUiStore.getState().listSort).toBe("newest");
-    expect(useUiStore.getState().listVisibilityFilter).toBe("all");
   });
 });
