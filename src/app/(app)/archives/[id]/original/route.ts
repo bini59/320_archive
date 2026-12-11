@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { ADMIN_COOKIE, verifyAdminToken } from "@/lib/admin";
+import { isAdminIdentity } from "@/lib/admin";
 import { AuthConfigurationError, AuthUnavailableError, verifySession } from "@/lib/auth";
 import { getArchiveService } from "@/lib/archive/service";
 import { SnapshotContentNotFoundError } from "@/lib/archive/types";
@@ -36,23 +36,19 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   try {
     const cookieHeader = request.headers.get("cookie");
     const sid = cookieHeader?.match(/(?:^|;\s*)sid=([^;]+)/)?.[1];
-    const adminToken = cookieHeader?.match(new RegExp(`(?:^|;\\s*)${ADMIN_COOKIE}=([^;]+)`))?.[1];
-    const admin = verifyAdminToken(adminToken);
     let identity = null;
     try {
       identity = await verifySession(sid);
     } catch (error) {
       if (error instanceof AuthConfigurationError || error instanceof AuthUnavailableError) {
-        if (!admin) {
-          return new Response("Service unavailable", {
-            status: 503,
-            headers: { "Cache-Control": "private, no-store", "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" },
-          });
-        }
-      } else {
-        throw error;
+        return new Response("Service unavailable", {
+          status: 503,
+          headers: { "Cache-Control": "private, no-store", "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" },
+        });
       }
+      throw error;
     }
+    const admin = isAdminIdentity(identity);
     const ownerId = identity?.membership?.status === "active" ? identity.userId : undefined;
     if (!ownerId && !admin) return unauthorized();
     const service = getArchiveService();

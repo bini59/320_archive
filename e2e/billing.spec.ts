@@ -4,7 +4,6 @@ import { expect, test, type APIRequestContext, type Page } from "@playwright/tes
 const BASE_URL = "http://127.0.0.1:3100";
 const WEBHOOK_SECRET = "whsec_Z2VuZXJhdGVkX2UyZV9wb2xhcl93ZWJob29rX3NlY3JldA==";
 const MONTHLY_PRODUCT_ID = "prod_e2e_pro_monthly";
-const ADMIN_SECRET = "e2e-admin-secret-value";
 
 function signPolarWebhook(
   body: string,
@@ -270,16 +269,15 @@ test.describe("billing, webhooks, and plan quotas", () => {
     await page.goto(archiveUrl);
     await expect(page.getByRole("heading", { name: "Fixture saved title" })).toBeVisible();
 
-    // 6. Existing archive can still be deleted after downgrade
-    await page.goto("/admin");
-    await page.getByLabel("관리자 비밀키").fill(ADMIN_SECRET);
-    await page.getByRole("button", { name: "인증" }).click();
-    await expect(page).toHaveURL(/\/library$/);
+    // 6. Existing archive can still be deleted after downgrade (using SSO admin session)
+    await page.context().addCookies([{ name: "sid", value: "e2e-admin", url: BASE_URL }]);
 
     await page.goto(archiveUrl);
     await page.getByRole("button", { name: "아카이브 삭제" }).click();
     await page.getByRole("button", { name: "영구 삭제" }).click();
     await expect(page).toHaveURL(/\/library$/);
+
+    await page.context().addCookies([{ name: "sid", value: userId, url: BASE_URL }]);
 
     await page.goto(archiveUrl);
     await expect(page.getByText("아카이브를 찾을 수 없습니다")).toBeVisible();

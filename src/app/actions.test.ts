@@ -30,7 +30,7 @@ vi.mock("@/lib/archive/service", () => ({
     deleteArchive: mocks.deleteArchive,
   }),
 }));
-vi.mock("@/lib/admin", () => ({ isArchiveAdmin: mocks.isArchiveAdmin, startAdminSession: vi.fn(), endAdminSession: vi.fn() }));
+vi.mock("@/lib/admin", () => ({ isArchiveAdmin: mocks.isArchiveAdmin }));
 vi.mock("next/cache", () => ({ revalidateTag: vi.fn(), revalidatePath: vi.fn(), updateTag: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
 

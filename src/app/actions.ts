@@ -3,7 +3,7 @@
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { endAdminSession, isArchiveAdmin, startAdminSession } from "@/lib/admin";
+import { isArchiveAdmin } from "@/lib/admin";
 import {
   AuthUnavailableError,
   isE2eAuthBypass,
@@ -25,7 +25,7 @@ import {
   type ArchiveFormState,
 } from "./archive-form-state";
 import { folderStateForActionError, initialFolderFormState, validateFolderName, type FolderFormState } from "./folder-form-state";
-import { ADMIN_MESSAGES, type AdminSignInState, type ArchiveAdminState } from "./archive-admin-state";
+import { ADMIN_MESSAGES, type ArchiveAdminState } from "./archive-admin-state";
 
 const ARCHIVE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -179,19 +179,6 @@ export async function logoutAction(): Promise<void> {
   jar.delete({ name: "sid", path: "/" });
 
   redirect(loginUrl(`${await currentAppOrigin()}/app`).toString());
-}
-
-export async function adminSignInAction(_previousState: AdminSignInState, formData: FormData): Promise<AdminSignInState> {
-  const result = await startAdminSession(formData.get("secret"));
-  if (result === "ok") redirect("/library");
-  if (result === "locked") return { error: "인증 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요." };
-  if (result === "unconfigured") return { error: "관리 기능이 설정되지 않았습니다." };
-  return { error: "관리자 비밀키가 올바르지 않습니다." };
-}
-
-export async function adminSignOutAction(): Promise<void> {
-  await endAdminSession();
-  redirect("/admin");
 }
 
 export async function updateArchiveTagsAction(_previousState: ArchiveAdminState, formData: FormData): Promise<ArchiveAdminState> {

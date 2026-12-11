@@ -5,14 +5,12 @@ import { SnapshotContentNotFoundError, type AssetKey } from "@/lib/archive/types
 const findOwnedAsset = vi.fn();
 const findById = vi.fn();
 const verifySession = vi.fn();
-const verifyAdminToken = vi.fn();
 vi.mock("next/server", () => ({ connection: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("@/lib/auth", () => ({
   AuthConfigurationError: class AuthConfigurationError extends Error {},
   AuthUnavailableError: class AuthUnavailableError extends Error {},
   verifySession,
 }));
-vi.mock("@/lib/admin", () => ({ ADMIN_COOKIE: "archive_admin", verifyAdminToken }));
 vi.mock("@/lib/archive/service", () => ({ getArchiveService: () => ({ findOwnedAsset, findById }) }));
 
 const ID = "123e4567-e89b-42d3-a456-426614174000";
@@ -30,7 +28,6 @@ describe("GET /archives/[id]/assets/[key]", () => {
     findOwnedAsset.mockReset();
     findById.mockReset();
     verifySession.mockReset();
-    verifyAdminToken.mockReset().mockReturnValue(false);
   });
 
   it.each([["invalid", PNG_KEY], [ID, "../snapshot.json"], [ID, `${"a".repeat(64)}.html`]])("rejects invalid id/key before lookup", async (id, key) => {

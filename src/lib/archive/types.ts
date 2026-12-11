@@ -27,6 +27,7 @@ export function isRetryableCaptureFailure(code: CaptureFailureCode | null): code
 }
 export type ArchiveVisibility = "private";
 export interface User { id: string; email: string | null; name: string | null; avatarUrl: string | null; status: "active" | "disabled"; membershipRole: string | null; membershipStatus: string | null; createdAt: string; updatedAt: string }
+export interface AdminUserRecord { user: User; subscription: Subscription | null; archiveCount: number; storedBytes: number; folderCount: number }
 export interface Folder { id: string; ownerId: string; name: string; createdAt: string; updatedAt: string }
 export interface Snapshot { title: string | null; description: string | null; capturedAt: string; finalUrl: string; byteLength: number }
 export interface Archive { id: string; ownerId: string; folderId: string | null; visibility: ArchiveVisibility; originalUrl: string; normalizedUrl: string; status: ArchiveStatus; createdAt: string; snapshot: Snapshot | null; storedBytes?: number | null; failureCode: CaptureFailureCode | null; failureMessage: string | null; tags: Tag[] }
@@ -67,6 +68,8 @@ export interface ArchiveRepository {
   recordWebhookEventIfNew(eventId: string, eventType: string): boolean;
   runWebhookTransaction<T>(eventId: string, eventType: string, work: () => T): { duplicate: true } | { duplicate: false; result: T };
   getUserUsage(ownerId: string): UserUsage;
+  listUsersWithStats(query?: { q?: string }): AdminUserRecord[];
+  getUserWithStats(userId: string): AdminUserRecord | null;
   close(): void;
 }
 export interface CapturedPage { bytes: Uint8Array; finalUrl: string; contentType: string; rendered?: Uint8Array; renderedAssets?: CapturedAsset[] }

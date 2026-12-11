@@ -3,14 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const findOwnedContent = vi.fn();
 const findById = vi.fn();
 const verifySession = vi.fn();
-const verifyAdminToken = vi.fn();
 vi.mock("next/server", () => ({ connection: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("@/lib/auth", () => ({
   AuthConfigurationError: class AuthConfigurationError extends Error {},
   AuthUnavailableError: class AuthUnavailableError extends Error {},
   verifySession,
 }));
-vi.mock("@/lib/admin", () => ({ ADMIN_COOKIE: "archive_admin", verifyAdminToken }));
 vi.mock("@/lib/archive/service", () => ({
   getArchiveService: () => ({ findOwnedContent, findById }),
 }));
@@ -30,7 +28,6 @@ describe("GET /archives/[id]/original", () => {
     findOwnedContent.mockReset();
     findById.mockReset();
     verifySession.mockReset();
-    verifyAdminToken.mockReset().mockReturnValue(false);
   });
 
   it("returns 401 without an authenticated session or admin cookie", async () => {
@@ -78,15 +75,14 @@ describe("GET /archives/[id]/original", () => {
   });
 
   it("allows an authenticated admin to view an archive's original HTML", async () => {
-    verifySession.mockResolvedValue(null);
-    verifyAdminToken.mockReturnValue(true);
-    findById.mockReturnValue({ id: VALID_ID, ownerId: "owner-1", status: "saved" });
-    findOwnedContent.mockResolvedValue({
+    verifySession.mockResolvedValue({ userId: "admin-1", membership: { role: "admin", status: "active" } });
+    findOwnedContent.mockResolvedValueOnce(null).mockResolvedValueOnce({
       archive: { id: VALID_ID, status: "saved", snapshot: {} },
       content: { kind: "original", bytes: Buffer.from("<h1>admin view</h1>") },
     });
+    findById.mockReturnValue({ id: VALID_ID, ownerId: "owner-1", status: "saved" });
 
-    const response = await request(VALID_ID, "archive_admin=valid");
+    const response = await request(VALID_ID, "sid=admin-session");
 
     expect(response.status).toBe(200);
     expect(await response.text()).toBe("<h1>admin view</h1>");

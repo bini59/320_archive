@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { isAdminIdentity } from "@/lib/admin";
 import { accountCenterUrl, verifySession } from "@/lib/auth";
 import { getArchiveService } from "@/lib/archive/service";
 import { ArchiveShell } from "./archive-shell";
@@ -21,7 +22,12 @@ export async function AppShell({ children }: Readonly<{ children: React.ReactNod
 
   const { userId, email, name, avatarUrl } = identity;
   return (
-    <ArchiveShell accountCenterUrl={accountCenterUrl()} folders={getArchiveService().listFolders(userId)} user={{ userId, email, name, avatarUrl, membership: null }}>
+    <ArchiveShell
+      accountCenterUrl={accountCenterUrl()}
+      folders={getArchiveService().listFolders(userId)}
+      isAdmin={isAdminIdentity(identity)}
+      user={{ userId, email, name, avatarUrl, membership: null }}
+    >
       {children}
     </ArchiveShell>
   );

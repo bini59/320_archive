@@ -412,6 +412,99 @@ describe("POST /api/webhooks/polar", () => {
     infoSpy.mockRestore();
   });
 
+  it("ignores delayed cancel/revoke/ended webhooks when the user has an active manual Pro subscription", async () => {
+    // User had a previous Polar customer ID, then was granted manual Pro (polarSubscriptionId = null).
+    activeService!.upsertSubscription({
+      userId: "u-1",
+      plan: "pro",
+      billingInterval: null,
+      status: "active",
+      polarCustomerId: "cus_polar_1",
+      polarSubscriptionId: null,
+      polarProductId: null,
+      currentPeriodEnd: "2027-06-01T14:59:59.999Z",
+      cancelAtPeriodEnd: false,
+    });
+
+    const resCanceled = await POST(
+      makeWebhookRequest(
+        {
+          type: "subscription.canceled",
+          data: makeSubscriptionPayload({
+            id: "sub_old_polar",
+            status: "canceled",
+            cancel_at_period_end: true,
+          }),
+        },
+        "msg_manual_guard_1",
+      ),
+    );
+    expect(resCanceled.status).toBe(200);
+    expect(await resCanceled.json()).toEqual({ received: true, ignored: true });
+
+    const resRevoked = await POST(
+      makeWebhookRequest(
+        {
+          type: "subscription.revoked",
+          data: makeSubscriptionPayload({
+            id: "sub_old_polar",
+            status: "canceled",
+          }),
+        },
+        "msg_manual_guard_2",
+      ),
+    );
+    expect(resRevoked.status).toBe(200);
+    expect(await resRevoked.json()).toEqual({ received: true, ignored: true });
+
+    const resUpdatedEnded = await POST(
+      makeWebhookRequest(
+        {
+          type: "subscription.updated",
+          data: makeSubscriptionPayload({
+            id: "sub_old_polar",
+            status: "canceled",
+            ended_at: "2026-06-15T00:00:00.000Z",
+          }),
+        },
+        "msg_manual_guard_3",
+      ),
+    );
+    expect(resUpdatedEnded.status).toBe(200);
+    expect(await resUpdatedEnded.json()).toEqual({ received: true, ignored: true });
+
+    expect(activeService!.getSubscription("u-1")).toMatchObject({
+      plan: "pro",
+      status: "active",
+      polarCustomerId: "cus_polar_1",
+      polarSubscriptionId: null,
+      currentPeriodEnd: "2027-06-01T14:59:59.999Z",
+    });
+
+    // A genuinely new active Polar subscription still transitions cleanly.
+    const resNewActive = await POST(
+      makeWebhookRequest(
+        {
+          type: "subscription.active",
+          data: makeSubscriptionPayload({
+            id: "sub_new_polar",
+            status: "active",
+            current_period_end: "2027-08-01T00:00:00.000Z",
+          }),
+        },
+        "msg_manual_guard_4",
+      ),
+    );
+    expect(resNewActive.status).toBe(200);
+    expect(await resNewActive.json()).toEqual({ received: true });
+    expect(activeService!.getSubscription("u-1")).toMatchObject({
+      plan: "pro",
+      status: "active",
+      polarSubscriptionId: "sub_new_polar",
+      currentPeriodEnd: "2027-08-01T00:00:00.000Z",
+    });
+  });
+
   it("returns 503 when Polar billing is not configured", async () => {
     vi.stubEnv("POLAR_WEBHOOK_SECRET", "");
     const res = await POST(

@@ -3,14 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const findOwnedContent = vi.fn();
 const findById = vi.fn();
 const verifySession = vi.fn();
-const verifyAdminToken = vi.fn();
 vi.mock("next/server", () => ({ connection: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("@/lib/auth", () => ({
   AuthConfigurationError: class AuthConfigurationError extends Error {},
   AuthUnavailableError: class AuthUnavailableError extends Error {},
   verifySession,
 }));
-vi.mock("@/lib/admin", () => ({ ADMIN_COOKIE: "archive_admin", verifyAdminToken }));
 vi.mock("@/lib/archive/service", () => ({ getArchiveService: () => ({ findOwnedContent, findById }) }));
 
 const ID = "123e4567-e89b-42d3-a456-426614174000";
@@ -25,7 +23,6 @@ describe("GET /archives/[id]/rendered", () => {
     findOwnedContent.mockReset();
     findById.mockReset();
     verifySession.mockReset();
-    verifyAdminToken.mockReset().mockReturnValue(false);
   });
 
   it("returns 401 without an authenticated session", async () => {

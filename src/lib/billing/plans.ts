@@ -15,6 +15,9 @@ export const SUBSCRIPTION_STATUSES = [
 ] as const;
 export type SubscriptionStatus = (typeof SUBSCRIPTION_STATUSES)[number];
 
+export const SUBSCRIPTION_SOURCES = ["polar", "manual", "none"] as const;
+export type SubscriptionSource = (typeof SUBSCRIPTION_SOURCES)[number];
+
 export interface PlanLimits {
   maxArchives: number | null;
   maxStorageBytes: number;
@@ -86,24 +89,51 @@ export function getPlanLimits(plan: PlanId): Readonly<PlanLimits> {
   return PLAN_LIMITS[plan];
 }
 
+export function getSubscriptionSource(
+  subscription: Pick<Subscription, "polarSubscriptionId" | "plan" | "status"> | null | undefined,
+): SubscriptionSource {
+  if (!subscription) return "none";
+  if (subscription.polarSubscriptionId) return "polar";
+  if (subscription.plan === "pro" && subscription.status !== "none" && subscription.status !== "revoked") {
+    return "manual";
+  }
+  return "none";
+}
+
 export function resolveEffectivePlan(
-  subscription: Pick<Subscription, "status" | "currentPeriodEnd"> & { plan?: PlanId } | null | undefined,
+  subscription: (Pick<Subscription, "status" | "currentPeriodEnd"> & { plan?: PlanId }) | null | undefined,
   now: Date | number = Date.now(),
 ): PlanId {
   if (!subscription) return "free";
   if (subscription.plan === "free") return "free";
 
+  const nowMs = now instanceof Date ? now.getTime() : now;
+
   if (subscription.status === "active" || subscription.status === "trialing") {
+    if (subscription.currentPeriodEnd) {
+      const periodEndMs = Date.parse(subscription.currentPeriodEnd);
+      if (Number.isNaN(periodEndMs) || periodEndMs <= nowMs) {
+        return "free";
+      }
+    }
     return "pro";
   }
 
   if (subscription.status === "canceled" && subscription.currentPeriodEnd) {
     const periodEndMs = Date.parse(subscription.currentPeriodEnd);
-    const nowMs = now instanceof Date ? now.getTime() : now;
     if (!Number.isNaN(periodEndMs) && periodEndMs > nowMs) {
       return "pro";
     }
   }
 
   return "free";
+}
+
+export function isActivePolarSubscription(
+  subscription: Pick<Subscription, "polarSubscriptionId" | "plan" | "status" | "currentPeriodEnd"> | null | undefined,
+  now: Date | number = Date.now(),
+): boolean {
+  if (!subscription?.polarSubscriptionId) return false;
+  if (subscription.status === "past_due") return true;
+  return resolveEffectivePlan(subscription, now) === "pro";
 }

@@ -290,6 +290,8 @@ export class ArchiveService {
     return this.repository.runWebhookTransaction(eventId, eventType, work);
   }
   getUserUsage(ownerId: string): UserUsage { return this.repository.getUserUsage(ownerId); }
+  listUsersWithStats(query?: { q?: string }) { return this.repository.listUsersWithStats(query); }
+  getUserWithStats(userId: string) { return this.repository.getUserWithStats(userId); }
   getUserEntitlement(userId: string, now?: Date | number): UserEntitlement {
     const subscription = this.repository.getSubscription(userId);
     const plan = resolveEffectivePlan(subscription, now);
@@ -363,7 +365,13 @@ export function getArchiveService() {
     if (process.env.ARCHIVE_E2E_PLAN !== "free") {
       defaultService.syncUser({ userId: "e2e", email: null, name: "E2E", avatarUrl: null, membership: { role: "member", status: "active" } });
       if (!defaultService.getSubscription("e2e")) {
-        defaultService.upsertSubscription({ userId: "e2e", plan: "pro", status: "active" });
+        defaultService.upsertSubscription({
+          userId: "e2e",
+          plan: "pro",
+          status: "active",
+          polarCustomerId: "cus_e2e_default",
+          polarSubscriptionId: "sub_e2e_default",
+        });
       }
     }
   }
