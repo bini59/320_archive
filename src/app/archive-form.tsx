@@ -33,7 +33,6 @@ export function ArchiveForm({
   const [selectedFolderId, setSelectedFolderId] = useState(folderId ?? "");
   const [url, setUrl] = useState("");
   const [tags, setTags] = useState("");
-  const [visibility, setVisibility] = useState<"private" | "public">("private");
   const [folderModalKey, setFolderModalKey] = useState(0);
   const folderSelectRef = useRef<HTMLSelectElement>(null);
   const submittedFolderRef = useRef<string | null>(null);
@@ -73,7 +72,6 @@ export function ArchiveForm({
       } else {
         void queryClient.invalidateQueries({ queryKey: queryKeys.folders.all });
       }
-      void queryClient.invalidateQueries({ queryKey: queryKeys.archives.lists() });
     };
   }, [queryClient]);
 
@@ -83,7 +81,6 @@ export function ArchiveForm({
     if (targetFolderId) {
       void queryClient.invalidateQueries({ queryKey: queryKeys.folders.archives(targetFolderId) });
     }
-    void queryClient.invalidateQueries({ queryKey: queryKeys.archives.lists() });
   }, [queryClient, state.archiveId, state.formContext?.folderId]);
 
   useEffect(() => {
@@ -94,7 +91,6 @@ export function ArchiveForm({
     } else {
       void queryClient.invalidateQueries({ queryKey: queryKeys.folders.all });
     }
-    void queryClient.invalidateQueries({ queryKey: queryKeys.archives.lists() });
   }, [queryClient, retryState.archiveId, selectedFolderId]);
 
   useEffect(() => {
@@ -102,7 +98,6 @@ export function ArchiveForm({
     setUrl(state.formContext.url);
     setTags(state.formContext.tags);
     setSelectedFolderId(state.formContext.folderId);
-    setVisibility(state.formContext.visibility);
   }, [state.formContext]);
 
   return (
@@ -151,20 +146,6 @@ export function ArchiveForm({
         <p aria-live="polite" className="mt-2 archive-form-errors" id="archive-folder-error">
           {state.folderError ? <span className="error">{state.folderError}</span> : null}
         </p>
-        <div className="field archive-form-visibility">
-          <label className="field-label" htmlFor="archive-visibility">{t("visibilityLabel")}</label>
-          <select
-            className="input"
-            disabled={!hydrated || pending}
-            id="archive-visibility"
-            name="visibility"
-            onChange={(event) => setVisibility(event.target.value === "public" ? "public" : "private")}
-            value={visibility}
-          >
-            <option value="private">{t("visibilityPrivate")}</option>
-            <option value="public">{t("visibilityPublic")}</option>
-          </select>
-        </div>
         <div className="field archive-form-url">
           <label className="field-label" htmlFor="archive-url">{t("urlLabel")}</label>
           <p className="dim text-xs" id="archive-url-description">

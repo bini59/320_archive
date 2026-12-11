@@ -2,17 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TagValidationError } from "@/lib/archive/tags";
 import { ArchiveUrlError } from "@/lib/archive/url";
 
-const listPublic = vi.fn();
 const listFolders = vi.fn();
 const create = vi.fn();
 const verifySession = vi.fn();
 const cookieGet = vi.fn();
-const revalidateTag = vi.fn();
 
-vi.mock("next/cache", () => ({
-  revalidateTag,
-  unstable_cache: <T extends (...args: never[]) => unknown>(fn: T) => fn,
-}));
 vi.mock("next/headers", () => ({
   cookies: vi.fn().mockResolvedValue({ get: cookieGet }),
 }));
@@ -22,29 +16,15 @@ vi.mock("@/lib/auth", () => ({
   verifySession,
 }));
 vi.mock("@/lib/archive/service", () => ({
-  getArchiveService: () => ({ listPublic, listFolders, create }),
+  getArchiveService: () => ({ listFolders, create }),
 }));
 
 describe("/api/archives", () => {
   beforeEach(() => {
-    listPublic.mockReset();
     listFolders.mockReset();
     create.mockReset();
     verifySession.mockReset();
     cookieGet.mockReset();
-    revalidateTag.mockReset();
-  });
-
-  it("GET lists public archives with parsed query params", async () => {
-    const payload = { items: [], total: 0, page: 2, pageSize: 20, pageCount: 1 };
-    listPublic.mockReturnValue(payload);
-
-    const { GET } = await import("./route");
-    const response = await GET(new Request("http://localhost/api/archives?q=react&tag=dev&page=2"));
-
-    expect(response.status).toBe(200);
-    expect(listPublic).toHaveBeenCalledWith({ q: "react", tag: "dev", page: 2 });
-    expect(await response.json()).toEqual(payload);
   });
 
   it("POST returns 401 when unauthenticated", async () => {
@@ -109,11 +89,11 @@ describe("/api/archives", () => {
     expect(badTags.status).toBe(400);
   });
 
-  it("POST creates a public archive, returns 201, and revalidates public-archives tag", async () => {
+  it("POST creates a private archive and returns 201", async () => {
     cookieGet.mockReturnValue({ value: "sid-1" });
     verifySession.mockResolvedValue({ userId: "u1", membership: { status: "active" } });
     listFolders.mockReturnValue([{ id: "f1", ownerId: "u1", name: "Docs", createdAt: "2026-01-01", updatedAt: "2026-01-01" }]);
-    const archive = { id: "a1", originalUrl: "https://example.com", visibility: "public", status: "ready", failureCode: null };
+    const archive = { id: "a1", originalUrl: "https://example.com", visibility: "private", status: "saved", failureCode: null };
     create.mockResolvedValue({ archive, created: true });
 
     const { POST } = await import("./route");
@@ -121,13 +101,12 @@ describe("/api/archives", () => {
       new Request("http://localhost/api/archives", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ url: " https://example.com ", folderId: "f1", tags: "dev", visibility: "public" }),
+        body: JSON.stringify({ url: " https://example.com ", folderId: "f1", tags: "dev" }),
       }),
     );
 
     expect(response.status).toBe(201);
-    expect(create).toHaveBeenCalledWith("https://example.com", "dev", "u1", "f1", "public");
-    expect(revalidateTag).toHaveBeenCalledWith("public-archives", "max");
+    expect(create).toHaveBeenCalledWith("https://example.com", "dev", "u1", "f1");
     expect(await response.json()).toEqual({ archive, created: true });
   });
 

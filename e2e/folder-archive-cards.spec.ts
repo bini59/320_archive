@@ -32,18 +32,12 @@ test.describe("folder archive cards", () => {
     await expect(card).toContainText("Fixture saved title");
     await expect(card).toContainText("cards.fixture.test:3101");
     await expect(card).toContainText("Saved on");
-    await expect(card.getByRole("combobox")).toBeVisible();
-    await expect(card.getByRole("button", { name: "Save" })).toBeVisible();
+    await expect(card.getByRole("combobox")).toHaveCount(0);
     await expect(card.getByRole("link", { name: "Open" })).toBeVisible();
 
     const pageWidth = await page.evaluate(() => document.documentElement.clientWidth);
     expect(await card.evaluate((element) => element.scrollWidth)).toBeLessThanOrEqual(pageWidth);
     expect(await page.locator("main").evaluate((element) => element.scrollWidth)).toBeLessThanOrEqual(pageWidth);
-
-    await card.getByRole("combobox").selectOption("public");
-    await card.getByRole("button", { name: "Save" }).click();
-    await expect(page).toHaveURL(/\/library\/[0-9a-f-]{36}$/);
-    await expect(page.locator(".folder-archive-card").getByRole("combobox")).toHaveValue("public");
   });
 
   test("uses the same archive cards on desktop", async ({ page }) => {
@@ -53,7 +47,7 @@ test.describe("folder archive cards", () => {
     const card = page.locator(".folder-archive-card");
     await expect(card).toHaveCount(1);
     await expect(page.locator("table")).toHaveCount(0);
-    await expect(card.getByRole("combobox")).toBeVisible();
+    await expect(card.getByRole("combobox")).toHaveCount(0);
     await expect(card.getByRole("link", { name: "Open" })).toBeVisible();
     const { clientWidth, scrollWidth } = await page.evaluate(() => ({ clientWidth: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth }));
     expect(scrollWidth).toBeLessThanOrEqual(clientWidth);

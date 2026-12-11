@@ -22,12 +22,13 @@ async function createArchive(page: Page) {
 }
 
 test("opens primary navigation in a drawer with the active route", async ({ page }) => {
-  await page.goto("/archives");
+  await page.goto("/library");
 
   await page.getByRole("button", { name: "메뉴 열기" }).click();
   const navigation = page.getByRole("dialog", { name: "주 메뉴" });
   await expect(navigation).toBeVisible();
-  await expect(navigation.getByRole("link", { name: "Explore" })).toHaveAttribute("aria-current", "page");
+  await expect(navigation.getByRole("link", { name: "My Library" })).toHaveAttribute("aria-current", "page");
+  await expect(navigation.getByRole("link", { name: "Explore" })).toHaveCount(0);
 
   const metrics = await page.locator("body").evaluate((body) => ({
     width: document.documentElement.clientWidth,

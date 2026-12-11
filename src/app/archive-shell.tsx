@@ -20,7 +20,7 @@ import { useUiStore } from "@/stores";
 import { logoutAction } from "./actions";
 import { Breadcrumb } from "./breadcrumb";
 import { CommandPalette } from "./command-palette";
-import { BoxIcon, FolderIcon, PlusIcon, SearchIcon, SettingsIcon } from "./icons";
+import { BoxIcon, FolderIcon, PlusIcon, SettingsIcon } from "./icons";
 import { activeNavId } from "./nav";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -55,7 +55,6 @@ export function ArchiveShell({
   const nav: NavItem[] = useMemo(
     () => [
       { id: "register", label: tNav("register"), href: "/app", icon: <PlusIcon size={15} /> },
-      { id: "archives", label: tNav("archives"), href: "/archives", icon: <SearchIcon size={15} /> },
       {
         id: "library",
         label: tNav("library"),

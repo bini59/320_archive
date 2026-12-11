@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
-import { verifySession } from "@/lib/auth";
+import { requireAuthenticatedSession, verifySession } from "@/lib/auth";
 import { isArchiveAdmin } from "@/lib/admin";
 import { ArchiveViewer } from "./archive-viewer";
 import { ArchiveStatusAction } from "./archive-status-action";
@@ -43,28 +43,33 @@ async function ArchiveContent({ params }: { params: Promise<{ id: string }> }) {
 
   await connection();
   const service = getArchiveService();
-  const identity = await verifySession((await cookies()).get("sid")?.value);
-  const ownerId = identity?.membership?.status === "active" ? identity.userId : undefined;
-  const archive = ownerId
-    ? (service.findOwnedById(ownerId, id) ?? service.findPublicById(id))
-    : service.findPublicById(id);
-  if (!archive) notFound();
   const admin = await isArchiveAdmin();
+  let ownerId: string | undefined;
+  if (admin) {
+    const identity = await verifySession((await cookies()).get("sid")?.value).catch(() => null);
+    ownerId = identity?.membership?.status === "active" ? identity.userId : undefined;
+  } else {
+    const identity = await requireAuthenticatedSession(`/archives/${id}`);
+    ownerId = identity.userId;
+  }
+  const archive = ownerId
+    ? (service.findOwnedById(ownerId, id) ?? (admin ? service.findById(id) : null))
+    : (admin ? service.findById(id) : null);
+  if (!archive) notFound();
   const isPro = ownerId ? service.getUserEntitlement(ownerId).plan === "pro" : false;
 
-  const contentOwnerId = archive.visibility === "private" ? ownerId : undefined;
   const status = statusPresentation[archive.status];
   const failureKind = archive.failureCode ? captureFailurePresentation(archive.failureCode).kind : null;
   let readableHtml: string | null = null;
   let hasRendered = false;
   if (archive.status === "saved" && archive.snapshot) {
     try {
-      hasRendered = Boolean(await service.findContent(id, "rendered", contentOwnerId));
+      hasRendered = Boolean(await service.findOwnedContent(archive.ownerId, id, "rendered"));
     } catch (error) {
       if (!(error instanceof SnapshotContentNotFoundError)) throw error;
     }
     try {
-      const result = await service.findContent(id, "readable", contentOwnerId);
+      const result = await service.findOwnedContent(archive.ownerId, id, "readable");
       if (result) readableHtml = new TextDecoder().decode(result.content.bytes);
     } catch (error) {
       if (!(error instanceof SnapshotContentNotFoundError)) throw error;
@@ -141,7 +146,7 @@ async function ArchiveContent({ params }: { params: Promise<{ id: string }> }) {
             <div className="detail-section">
               <p className="section-label">태그</p>
               <div className="chips">
-                {archive.tags.map((tag) => <a className="chip" href={`/archives?tag=${encodeURIComponent(tag.slug)}`} key={tag.slug}>#{tag.name}</a>)}
+                {archive.tags.map((tag) => <span className="chip" key={tag.slug}>#{tag.name}</span>)}
               </div>
             </div>
           ) : null}

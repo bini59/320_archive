@@ -274,13 +274,12 @@ test.describe("billing, webhooks, and plan quotas", () => {
     await page.goto("/admin");
     await page.getByLabel("관리자 비밀키").fill(ADMIN_SECRET);
     await page.getByRole("button", { name: "인증" }).click();
-    await expect(page).toHaveURL(/\/archives$/);
+    await expect(page).toHaveURL(/\/library$/);
 
     await page.goto(archiveUrl);
     await page.getByRole("button", { name: "아카이브 삭제" }).click();
     await page.getByRole("button", { name: "영구 삭제" }).click();
-    await expect(page).toHaveURL(/\/archives\?deleted=1$/);
-    await expect(page.getByText(/Archive deleted\.|아카이브를 삭제했습니다\./)).toBeVisible();
+    await expect(page).toHaveURL(/\/library$/);
 
     await page.goto(archiveUrl);
     await expect(page.getByText("아카이브를 찾을 수 없습니다")).toBeVisible();

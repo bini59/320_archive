@@ -23,7 +23,6 @@ export function Breadcrumb({ folders = [] }: { folders?: BreadcrumbFolder[] }) {
   function currentLabel(): string {
     if (normalized === "/app" || normalized.startsWith("/app/") || normalized === "/") return t("register");
     if (normalized === "/settings" || normalized.startsWith("/settings/")) return t("settings");
-    if (normalized === "/archives") return t("archives");
     if (archiveDetail) return t("snapshot");
     if (normalized === "/library") return t("library");
     if (activeFolder) return activeFolder.name;
@@ -37,7 +36,7 @@ export function Breadcrumb({ folders = [] }: { folders?: BreadcrumbFolder[] }) {
       {archiveDetail ? (
         <>
           <span aria-hidden="true">/</span>
-          <Link href="/archives">{t("archives")}</Link>
+          <Link href="/library">{t("library")}</Link>
         </>
       ) : null}
       {activeFolder ? (
