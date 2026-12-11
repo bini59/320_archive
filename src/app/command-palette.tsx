@@ -51,11 +51,23 @@ export function CommandPalette() {
     wasOpenRef.current = open;
   }, [open]);
 
+  const items = [
+    { href: "/app", label: t("goRegister") },
+    { href: "/library", label: t("goLibrary") },
+    { href: "/settings", label: t("goSettings") },
+  ];
+  const normalizedQuery = query.trim().toLowerCase();
+  const filteredItems = normalizedQuery
+    ? items.filter((item) => item.label.toLowerCase().includes(normalizedQuery))
+    : items;
+
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const value = query.trim();
+    const first = filteredItems[0];
+    if (!first) return;
     closeCommandPalette();
-    router.push(value ? `/archives?q=${encodeURIComponent(value)}` : "/archives");
+    setQuery("");
+    router.push(first.href);
   }
 
   return (
@@ -93,10 +105,19 @@ export function CommandPalette() {
               <kbd>Esc</kbd>
             </div>
             <div className="palette-list">
-              <button className="palette-item" type="submit">{t("viewResults")} <kbd>Enter</kbd></button>
-              <Link className="palette-item" href="/app" onClick={closeCommandPalette}>{t("goRegister")}</Link>
-              <Link className="palette-item" href="/library" onClick={closeCommandPalette}>{t("goLibrary")}</Link>
-              <Link className="palette-item" href="/settings" onClick={closeCommandPalette}>{t("goSettings")}</Link>
+              {filteredItems.map((item) => (
+                <Link
+                  className="palette-item"
+                  href={item.href}
+                  key={item.href}
+                  onClick={() => {
+                    closeCommandPalette();
+                    setQuery("");
+                  }}
+                >
+                  {item.label}
+                </Link>
+              ))}
             </div>
           </form>
         </div>

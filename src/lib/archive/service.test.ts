@@ -106,7 +106,7 @@ describe("ArchiveService synchronous capture", () => {
     expect(await readFile(path.join(archiveRoot, result.archive.id, "original.html"))).toEqual(bytes);
     const readable = await readFile(path.join(archiveRoot, result.archive.id, "readable.html"), "utf8");
     expect(readable).toContain("exact original");
-    expect(await service.findContent(result.archive.id, "readable")).toMatchObject({ archive: { status: "saved" }, content: { kind: "readable" } });
+    expect(await service.findContent(result.archive.id, "readable", "e2e")).toMatchObject({ archive: { status: "saved" }, content: { kind: "readable" } });
     expect(JSON.parse(await readFile(path.join(archiveRoot, result.archive.id, "snapshot.json"), "utf8"))).toEqual(result.archive.snapshot);
   });
 
@@ -118,12 +118,12 @@ describe("ArchiveService synchronous capture", () => {
     const { service } = await fixture({ capture });
     service.syncUser({ userId: "owner-1", email: null, name: "Owner", avatarUrl: null, membership: { role: "member", status: "active" } });
     const folder = service.createFolder("owner-1", "Keep me");
-    const first = await service.create("https://example.com/retry", "News", "owner-1", folder.id, "public");
+    const first = await service.create("https://example.com/retry", "News", "owner-1", folder.id);
 
     const retried = await service.retry("owner-1", first.archive.id);
 
     expect(retried).not.toBeNull();
-    expect(retried).toMatchObject({ started: true, archive: { id: first.archive.id, status: "saved", ownerId: "owner-1", folderId: folder.id, visibility: "public" } });
+    expect(retried).toMatchObject({ started: true, archive: { id: first.archive.id, status: "saved", ownerId: "owner-1", folderId: folder.id, visibility: "private" } });
     expect(retried!.archive.tags.map((tag) => tag.slug)).toEqual(["news"]);
     expect(capture.calls).toBe(2);
     expect(service.listOwned("owner-1")).toHaveLength(1);
@@ -133,15 +133,15 @@ describe("ArchiveService synchronous capture", () => {
     const { archiveRoot, service } = await fixture();
     for (const userId of ["gone", "kept"]) service.syncUser({ userId, email: null, name: userId, avatarUrl: null, membership: { role: "member", status: "active" } });
     service.createFolder("gone", "Folder");
-    const gone = await service.create("https://example.com/gone", "", "gone", null, "public");
-    const kept = await service.create("https://example.com/kept", "", "kept", null, "public");
+    const gone = await service.create("https://example.com/gone", "", "gone", null);
+    const kept = await service.create("https://example.com/kept", "", "kept", null);
 
     await service.deleteUser("gone");
     await service.deleteUser("never-existed");
 
     expect(service.listOwned("gone")).toEqual([]);
     expect(service.listFolders("gone")).toEqual([]);
-    expect(service.listPublic().items.map((item) => item.id)).toEqual([kept.archive.id]);
+    expect(service.listOwned("kept").map((item) => item.id)).toEqual([kept.archive.id]);
     expect(await readdir(archiveRoot)).toEqual([kept.archive.id]);
     expect(gone.archive.status).toBe("saved");
   });
@@ -274,22 +274,19 @@ describe("ArchiveService synchronous capture", () => {
     expect(JSON.parse(await readFile(path.join(archiveRoot, result.archive.id, "assets.json"), "utf8")).assets).toHaveLength(2);
   });
 
-  it("authorizes private content by owner while leaving public content readable", async () => {
+  it("authorizes content strictly by owner", async () => {
     const { service } = await fixture();
-    const privateArchive = await service.create("https://example.com/private", "", "owner-1", null, "private");
-    const publicArchive = await service.create("https://example.com/public", "", "owner-1", null, "public");
+    const privateArchive = await service.create("https://example.com/private", "", "owner-1", null);
 
-    expect(await service.findContent(privateArchive.archive.id, "original")).toBeNull();
+    expect(privateArchive.archive.visibility).toBe("private");
     expect(await service.findContent(privateArchive.archive.id, "original", "other-user")).toBeNull();
     expect(await service.findContent(privateArchive.archive.id, "original", "owner-1")).toMatchObject({ archive: { id: privateArchive.archive.id } });
-    expect(await service.findContent(publicArchive.archive.id, "original")).toMatchObject({ archive: { id: publicArchive.archive.id } });
-    expect(await service.findPublicContent(publicArchive.archive.id, "original")).toMatchObject({ archive: { id: publicArchive.archive.id } });
   });
 
   it("does not expose content for pending or failed archives", async () => {
     const { service } = await fixture({ capture: new StubCapture(new CaptureError("timeout")) });
     const failed = await service.create("https://example.com/fail");
-    expect(await service.findContent(failed.archive.id, "original")).toBeNull();
+    expect(await service.findContent(failed.archive.id, "original", "e2e")).toBeNull();
   });
 
   it("stores only the allow-listed reason and cleans files when capture fails", async () => {
@@ -317,12 +314,11 @@ describe("ArchiveService synchronous capture", () => {
     expect(capture.calls).toBe(1);
   });
 
-  it("normalizes and merges submission tags and exposes searchable readable text", async () => {
+  it("normalizes and merges submission tags", async () => {
     const { service } = await fixture();
     const first = await service.create("https://example.com/tagged", " News, news, 한국 소식 ");
     await service.create("https://example.com/tagged", "Tech");
     expect(service.findById(first.archive.id)?.tags.map((tag) => tag.slug)).toEqual(["news", "tech", "한국-소식"]);
-    expect(service.listPublic({ q: "Example", tag: "news" }).items[0]?.id).toBe(first.archive.id);
   });
 
   it("rejects excess concurrent work immediately instead of queueing it", async () => {

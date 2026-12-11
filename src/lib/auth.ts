@@ -102,7 +102,14 @@ export async function syncDeletions(remove: (userId: string) => Promise<void>): 
 export async function verifySession(sid: string | undefined): Promise<AuthenticatedIdentity | null> {
   if (isE2eAuthBypass()) {
     const userId = sid && /^e2e-[a-zA-Z0-9_-]{1,64}$/.test(sid) ? sid : "e2e";
-    const identity = { userId, email: null, name: "E2E", avatarUrl: null, membership: { role: "member", status: "active" } };
+    const isAdmin = userId === "e2e-admin" || userId.startsWith("e2e-admin-");
+    const identity = {
+      userId,
+      email: isAdmin ? `${userId}@example.test` : null,
+      name: isAdmin ? "E2E Admin" : "E2E",
+      avatarUrl: null,
+      membership: { role: isAdmin ? "admin" : "member", status: "active" },
+    };
     getArchiveService().syncUser(identity);
     return identity;
   }

@@ -20,7 +20,7 @@ import { useUiStore } from "@/stores";
 import { logoutAction } from "./actions";
 import { Breadcrumb } from "./breadcrumb";
 import { CommandPalette } from "./command-palette";
-import { BoxIcon, FolderIcon, PlusIcon, SearchIcon, SettingsIcon } from "./icons";
+import { BoxIcon, FolderIcon, PlusIcon, SettingsIcon, ShieldCheckIcon } from "./icons";
 import { activeNavId } from "./nav";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -28,11 +28,13 @@ export function ArchiveShell({
   user,
   folders: initialFolders,
   accountCenterUrl,
+  isAdmin = false,
   children,
 }: {
   user: AuthenticatedUser;
   folders: Folder[];
   accountCenterUrl: string;
+  isAdmin?: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -55,7 +57,6 @@ export function ArchiveShell({
   const nav: NavItem[] = useMemo(
     () => [
       { id: "register", label: tNav("register"), href: "/app", icon: <PlusIcon size={15} /> },
-      { id: "archives", label: tNav("archives"), href: "/archives", icon: <SearchIcon size={15} /> },
       {
         id: "library",
         label: tNav("library"),
@@ -78,8 +79,9 @@ export function ArchiveShell({
         }),
       },
       { id: "settings", label: tNav("settings"), href: "/settings", icon: <SettingsIcon size={15} /> },
+      ...(isAdmin ? [{ id: "admin", label: tNav("admin"), href: "/admin", icon: <ShieldCheckIcon size={15} /> }] : []),
     ],
-    [folders, tNav],
+    [folders, isAdmin, tNav],
   );
 
   const brand = useMemo(

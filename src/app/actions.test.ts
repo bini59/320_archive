@@ -30,7 +30,7 @@ vi.mock("@/lib/archive/service", () => ({
     deleteArchive: mocks.deleteArchive,
   }),
 }));
-vi.mock("@/lib/admin", () => ({ isArchiveAdmin: mocks.isArchiveAdmin, startAdminSession: vi.fn(), endAdminSession: vi.fn() }));
+vi.mock("@/lib/admin", () => ({ isArchiveAdmin: mocks.isArchiveAdmin }));
 vi.mock("next/cache", () => ({ revalidateTag: vi.fn(), revalidatePath: vi.fn(), updateTag: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
 
@@ -99,7 +99,6 @@ describe("plan limit actions", () => {
     data.set("folderId", "folder-1");
     data.set("url", "https://example.com/post");
     data.set("tags", "news");
-    data.set("visibility", "private");
 
     await expect(createArchiveAction(state, data)).resolves.toMatchObject({
       error: limitError.message,
@@ -111,7 +110,6 @@ describe("plan limit actions", () => {
         url: "https://example.com/post",
         tags: "news",
         folderId: "folder-1",
-        visibility: "private",
       },
     });
   });
@@ -165,6 +163,6 @@ describe("archive admin actions", () => {
     await expect(deleteArchiveAction(initialArchiveAdminState, form({ archiveId: id, confirm: "delete" }))).resolves.toMatchObject({ kind: "not_found" });
     mocks.deleteArchive.mockResolvedValueOnce("deleted");
     await deleteArchiveAction(initialArchiveAdminState, form({ archiveId: id, confirm: "delete" }));
-    expect(mocks.redirect).toHaveBeenLastCalledWith("/archives?deleted=1");
+    expect(mocks.redirect).toHaveBeenLastCalledWith("/library");
   });
 });

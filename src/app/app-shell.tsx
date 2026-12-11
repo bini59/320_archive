@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { isAdminIdentity } from "@/lib/admin";
 import { accountCenterUrl, verifySession } from "@/lib/auth";
 import { getArchiveService } from "@/lib/archive/service";
 import { ArchiveShell } from "./archive-shell";
@@ -16,12 +17,17 @@ async function currentIdentity() {
 export async function AppShell({ children }: Readonly<{ children: React.ReactNode }>) {
   const identity = await currentIdentity();
 
-  // Public visitors (shared archive links) get the page without the signed-in shell.
+  // Unauthenticated visitors (e.g. /admin sign-in) get the page without the signed-in shell.
   if (!identity) return <main className="w-full max-w-[1240px] px-[22px] pt-[26px] pb-[60px]">{children}</main>;
 
   const { userId, email, name, avatarUrl } = identity;
   return (
-    <ArchiveShell accountCenterUrl={accountCenterUrl()} folders={getArchiveService().listFolders(userId)} user={{ userId, email, name, avatarUrl, membership: null }}>
+    <ArchiveShell
+      accountCenterUrl={accountCenterUrl()}
+      folders={getArchiveService().listFolders(userId)}
+      isAdmin={isAdminIdentity(identity)}
+      user={{ userId, email, name, avatarUrl, membership: null }}
+    >
       {children}
     </ArchiveShell>
   );

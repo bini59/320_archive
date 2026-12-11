@@ -1,8 +1,10 @@
 import {
   PLAN_LIMITS,
+  getSubscriptionSource,
   type BillingInterval,
   type PlanId,
   type PlanLimits,
+  type SubscriptionSource,
   type SubscriptionStatus,
   type UserEntitlement,
   type UserUsage,
@@ -36,6 +38,7 @@ export function checkoutHref(interval: BillingInterval): string {
 
 export interface ClientSubscriptionSummary {
   plan: PlanId;
+  source: SubscriptionSource;
   billingInterval: BillingInterval | null;
   status: SubscriptionStatus;
   currentPeriodEnd: string | null;
@@ -57,6 +60,7 @@ export function toClientBillingState(entitlement: UserEntitlement): ClientBillin
     subscription: entitlement.subscription
       ? {
           plan: entitlement.subscription.plan,
+          source: getSubscriptionSource(entitlement.subscription),
           billingInterval: entitlement.subscription.billingInterval,
           status: entitlement.subscription.status,
           currentPeriodEnd: entitlement.subscription.currentPeriodEnd,
@@ -114,14 +118,19 @@ export function formatBillingDate(isoDate: string | null | undefined): string | 
 
 export interface PlanPresentation {
   plan: PlanId;
+  source: SubscriptionSource;
   badgeLabel: string;
+  isManual: boolean;
   isCanceling: boolean;
   isPastDue: boolean;
+  hasPortalAccess: boolean;
   periodEndFormatted: string | null;
 }
 
 export function describePlan(state: Pick<ClientBillingState, "plan" | "subscription">): PlanPresentation {
   const sub = state.subscription;
+  const source: SubscriptionSource = sub?.source ?? "none";
+  const isManual = source === "manual";
   const periodEndFormatted = formatBillingDate(sub?.currentPeriodEnd);
 
   if (state.plan === "pro") {
@@ -131,24 +140,38 @@ export function describePlan(state: Pick<ClientBillingState, "plan" | "subscript
         : sub?.billingInterval === "year"
           ? "연간"
           : null;
-    const badgeLabel = intervalLabel ? `Pro · ${intervalLabel}` : "Pro";
-    const isCanceling = Boolean(sub && (sub.cancelAtPeriodEnd || sub.status === "canceled"));
-    const isPastDue = sub?.status === "past_due";
+    const badgeLabel = isManual
+      ? "Pro · 수동"
+      : intervalLabel
+        ? `Pro · ${intervalLabel}`
+        : "Pro";
+    const isCanceling = !isManual && Boolean(sub && (sub.cancelAtPeriodEnd || sub.status === "canceled"));
+    const isPastDue = !isManual && sub?.status === "past_due";
+    const hasPortalAccess = Boolean(sub?.hasPortalCustomer || source === "polar");
 
     return {
       plan: "pro",
+      source,
       badgeLabel,
+      isManual,
       isCanceling,
       isPastDue,
+      hasPortalAccess,
       periodEndFormatted,
     };
   }
 
+  const isPastDue = sub?.status === "past_due";
+  const hasPortalAccess = Boolean(sub?.hasPortalCustomer || (source === "polar" && isPastDue));
+
   return {
     plan: "free",
+    source,
     badgeLabel: "Free",
+    isManual: false,
     isCanceling: false,
-    isPastDue: sub?.status === "past_due",
+    isPastDue,
+    hasPortalAccess,
     periodEndFormatted,
   };
 }

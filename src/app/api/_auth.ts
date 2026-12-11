@@ -38,13 +38,3 @@ export async function requireApiSession(): Promise<ApiAuthResult> {
     throw error;
   }
 }
-
-export async function getOptionalApiSession(): Promise<AuthenticatedIdentity | null> {
-  try {
-    const sid = (await cookies()).get("sid")?.value;
-    const identity = await verifySession(sid);
-    return identity?.membership?.status === "active" ? identity : null;
-  } catch {
-    return null;
-  }
-}

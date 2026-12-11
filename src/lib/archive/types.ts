@@ -25,38 +25,30 @@ export type RetryableCaptureFailureCode = (typeof RETRYABLE_CAPTURE_FAILURE_CODE
 export function isRetryableCaptureFailure(code: CaptureFailureCode | null): code is RetryableCaptureFailureCode {
   return code !== null && (RETRYABLE_CAPTURE_FAILURE_CODES as readonly string[]).includes(code);
 }
-export type ArchiveVisibility = "private" | "public";
+export type ArchiveVisibility = "private";
 export interface User { id: string; email: string | null; name: string | null; avatarUrl: string | null; status: "active" | "disabled"; membershipRole: string | null; membershipStatus: string | null; createdAt: string; updatedAt: string }
+export interface AdminUserRecord { user: User; subscription: Subscription | null; archiveCount: number; storedBytes: number; folderCount: number }
 export interface Folder { id: string; ownerId: string; name: string; createdAt: string; updatedAt: string }
 export interface Snapshot { title: string | null; description: string | null; capturedAt: string; finalUrl: string; byteLength: number }
 export interface Archive { id: string; ownerId: string; folderId: string | null; visibility: ArchiveVisibility; originalUrl: string; normalizedUrl: string; status: ArchiveStatus; createdAt: string; snapshot: Snapshot | null; storedBytes?: number | null; failureCode: CaptureFailureCode | null; failureMessage: string | null; tags: Tag[] }
-export const ARCHIVE_SEARCH_QUERY_MAX_LENGTH = 200;
-export const ARCHIVE_SEARCH_MAX_TOKENS = 12;
-export const ARCHIVE_LIST_PAGE_SIZE = 20;
-export const ARCHIVE_LIST_MAX_PAGE = 1000;
 export const ARCHIVE_TAG_MAX_COUNT = 10;
 export const ARCHIVE_TAG_MAX_LENGTH = 32;
 export const ARCHIVE_INDEX_TEXT_MAX_LENGTH = 1_000_000;
 export interface Tag { name: string; slug: string }
-export interface PublicArchiveItem { id: string; originalUrl: string; title: string | null; description: string | null; capturedAt: string; tags: Tag[] }
-export interface PublicArchiveQuery { q?: string; tag?: string; page?: number }
-export interface PublicArchiveResult { items: PublicArchiveItem[]; total: number; page: number; pageSize: number; pageCount: number }
 export interface ArchiveCreationResult { archive: Archive; created: boolean }
 export interface ArchiveRetryResult { archive: Archive; started: boolean }
 // deleted: DB와 파일 모두 정리됨. files_pending: DB에서는 삭제됐지만 파일 정리가 남아 다시 시도된다. not_found: 이미 삭제됐거나 없는 아카이브.
 export type ArchiveDeletionOutcome = "deleted" | "files_pending" | "not_found";
 export interface BudgetReservation { release(): void; finalizeSaved(input: { archiveId: string; snapshot: Snapshot; indexText: string; tags: Tag[]; byteLength: number }): Archive | null }
 export interface ArchiveRepository {
-  createOrGet(input: { ownerId?: string; folderId?: string | null; visibility?: ArchiveVisibility; originalUrl: string; normalizedUrl: string; tags?: Tag[] }): ArchiveCreationResult;
+  createOrGet(input: { ownerId?: string; folderId?: string | null; originalUrl: string; normalizedUrl: string; tags?: Tag[] }): ArchiveCreationResult;
   findById(id: string): Archive | null;
   findOwnedById(ownerId: string, id: string): Archive | null;
   findOwnedByNormalizedUrl(ownerId: string, normalizedUrl: string): Archive | null;
-  findPublicById(id: string): Archive | null;
   listOwned(ownerId: string, folderId?: string | null): Archive[];
   markSaved(id: string, snapshot: Snapshot, indexText?: string, tags?: Tag[]): Archive | null;
   markFailed(id: string, code: CaptureFailureCode, message: string): Archive | null;
   claimRetry(ownerId: string, id: string): Archive | null;
-  listPublic(query: PublicArchiveQuery): PublicArchiveResult;
   upsertUser(input: { id: string; email: string | null; name: string | null; avatarUrl: string | null; membershipRole: string | null; membershipStatus: string | null }): User;
   findUser(id: string): User | null;
   createFolder(ownerId: string, name: string): Folder;
@@ -64,7 +56,6 @@ export interface ArchiveRepository {
   deleteFolder(ownerId: string, id: string): boolean;
   deleteUser(id: string): void;
   renameFolder(ownerId: string, id: string, name: string): Folder | null;
-  setVisibility(ownerId: string, id: string, visibility: ArchiveVisibility): boolean;
   replaceTags(id: string, tags: Tag[]): Archive | null;
   deleteArchive(id: string, measuredBytes?: number): boolean;
   hasPendingFileCleanup(id: string): boolean;
@@ -77,6 +68,8 @@ export interface ArchiveRepository {
   recordWebhookEventIfNew(eventId: string, eventType: string): boolean;
   runWebhookTransaction<T>(eventId: string, eventType: string, work: () => T): { duplicate: true } | { duplicate: false; result: T };
   getUserUsage(ownerId: string): UserUsage;
+  listUsersWithStats(query?: { q?: string }): AdminUserRecord[];
+  getUserWithStats(userId: string): AdminUserRecord | null;
   close(): void;
 }
 export interface CapturedPage { bytes: Uint8Array; finalUrl: string; contentType: string; rendered?: Uint8Array; renderedAssets?: CapturedAsset[] }

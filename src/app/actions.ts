@@ -1,9 +1,9 @@
 "use server";
 
 import { cookies } from "next/headers";
-import { revalidatePath, revalidateTag, updateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { endAdminSession, isArchiveAdmin, startAdminSession } from "@/lib/admin";
+import { isArchiveAdmin } from "@/lib/admin";
 import {
   AuthUnavailableError,
   isE2eAuthBypass,
@@ -25,7 +25,7 @@ import {
   type ArchiveFormState,
 } from "./archive-form-state";
 import { folderStateForActionError, initialFolderFormState, validateFolderName, type FolderFormState } from "./folder-form-state";
-import { ADMIN_MESSAGES, type AdminSignInState, type ArchiveAdminState } from "./archive-admin-state";
+import { ADMIN_MESSAGES, type ArchiveAdminState } from "./archive-admin-state";
 
 const ARCHIVE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -51,9 +51,7 @@ export async function createArchiveAction(
 
   let archiveId: string;
   try {
-    const visibility = formData.get("visibility") === "public" ? "public" : "private";
-    const result = await getArchiveService().create(value.trim(), tags, identity.userId, folderId, visibility);
-    if (visibility === "public") revalidateTag("public-archives", "max");
+    const result = await getArchiveService().create(value.trim(), tags, identity.userId, folderId);
     const formError = formErrorForCaptureFailure(result.archive.failureCode);
     if (formError) {
       const presentation = captureFailurePresentation(result.archive.failureCode!);
@@ -122,7 +120,6 @@ export async function retryArchiveAction(
     return { error: "이 아카이브는 다시 시도할 수 없습니다.", archiveId: result.archive.id, failureCode: result.archive.failureCode, errorKind: presentation?.kind ?? "permanent", retryable: false };
   }
 
-  revalidateTag("public-archives", "max");
   redirect(`/archives/${result.archive.id}`);
 }
 
@@ -159,17 +156,6 @@ export async function renameFolderAction(formData: FormData): Promise<void> {
   redirect("/library");
 }
 
-export async function setArchiveVisibilityAction(formData: FormData): Promise<void> {
-  const identity = await requireAuthenticatedSession();
-  const id = formData.get("id");
-  const visibility = formData.get("visibility");
-  if (typeof id === "string" && (visibility === "public" || visibility === "private")) {
-    getArchiveService().setVisibility(identity.userId, id, visibility);
-    revalidateTag("public-archives", "max");
-  }
-  redirect("/library");
-}
-
 export async function deleteFolderAction(formData: FormData): Promise<void> {
   const identity = await requireAuthenticatedSession();
   const id = formData.get("id");
@@ -195,19 +181,6 @@ export async function logoutAction(): Promise<void> {
   redirect(loginUrl(`${await currentAppOrigin()}/app`).toString());
 }
 
-export async function adminSignInAction(_previousState: AdminSignInState, formData: FormData): Promise<AdminSignInState> {
-  const result = await startAdminSession(formData.get("secret"));
-  if (result === "ok") redirect("/archives");
-  if (result === "locked") return { error: "인증 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요." };
-  if (result === "unconfigured") return { error: "관리 기능이 설정되지 않았습니다." };
-  return { error: "관리자 비밀키가 올바르지 않습니다." };
-}
-
-export async function adminSignOutAction(): Promise<void> {
-  await endAdminSession();
-  redirect("/admin");
-}
-
 export async function updateArchiveTagsAction(_previousState: ArchiveAdminState, formData: FormData): Promise<ArchiveAdminState> {
   if (!(await isArchiveAdmin())) return { kind: "forbidden", message: ADMIN_MESSAGES.forbidden };
   const id = formData.get("archiveId");
@@ -223,7 +196,6 @@ export async function updateArchiveTagsAction(_previousState: ArchiveAdminState,
     throw error;
   }
   if (!updated) return { kind: "not_found", message: ADMIN_MESSAGES.notFound };
-  updateTag("public-archives");
   revalidatePath(`/archives/${id}`);
   return { kind: "success", message: ADMIN_MESSAGES.tagsSaved };
 }
@@ -235,8 +207,7 @@ export async function deleteArchiveAction(_previousState: ArchiveAdminState, for
   if (formData.get("confirm") !== "delete") return { kind: "validation", message: ADMIN_MESSAGES.confirmRequired };
 
   const outcome = await getArchiveService().deleteArchive(id);
-  updateTag("public-archives");
   if (outcome === "not_found") return { kind: "not_found", message: ADMIN_MESSAGES.notFound };
   if (outcome === "files_pending") return { kind: "partial", message: ADMIN_MESSAGES.filesPending };
-  redirect("/archives?deleted=1");
+  redirect("/library");
 }

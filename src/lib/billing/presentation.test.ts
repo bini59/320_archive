@@ -36,12 +36,15 @@ describe("billing presentation helpers", () => {
     expect(usageLevel(100)).toBe("danger");
   });
 
-  it("describes free, monthly pro, yearly pro, canceling, and past_due plans", () => {
+  it("describes free, monthly pro, yearly pro, canceling, past_due, and manual pro plans", () => {
     expect(describePlan({ plan: "free", subscription: null })).toEqual({
       plan: "free",
+      source: "none",
       badgeLabel: "Free",
+      isManual: false,
       isCanceling: false,
       isPastDue: false,
+      hasPortalAccess: false,
       periodEndFormatted: null,
     });
 
@@ -49,6 +52,7 @@ describe("billing presentation helpers", () => {
       plan: "pro",
       subscription: {
         plan: "pro",
+        source: "polar",
         billingInterval: "month",
         status: "active",
         currentPeriodEnd: "2027-01-15T00:00:00.000Z",
@@ -58,14 +62,17 @@ describe("billing presentation helpers", () => {
       },
     });
     expect(proMonthly.badgeLabel).toBe("Pro · 월간");
+    expect(proMonthly.isManual).toBe(false);
     expect(proMonthly.isCanceling).toBe(false);
     expect(proMonthly.isPastDue).toBe(false);
+    expect(proMonthly.hasPortalAccess).toBe(true);
     expect(proMonthly.periodEndFormatted).toBeTruthy();
 
     const proYearlyCanceling = describePlan({
       plan: "pro",
       subscription: {
         plan: "pro",
+        source: "polar",
         billingInterval: "year",
         status: "active",
         currentPeriodEnd: "2027-06-01T00:00:00.000Z",
@@ -75,12 +82,15 @@ describe("billing presentation helpers", () => {
       },
     });
     expect(proYearlyCanceling.badgeLabel).toBe("Pro · 연간");
+    expect(proYearlyCanceling.isManual).toBe(false);
     expect(proYearlyCanceling.isCanceling).toBe(true);
+    expect(proYearlyCanceling.hasPortalAccess).toBe(true);
 
     const pastDue = describePlan({
       plan: "free",
       subscription: {
         plan: "pro",
+        source: "polar",
         billingInterval: "month",
         status: "past_due",
         currentPeriodEnd: null,
@@ -90,6 +100,47 @@ describe("billing presentation helpers", () => {
       },
     });
     expect(pastDue.isPastDue).toBe(true);
+    expect(pastDue.hasPortalAccess).toBe(true);
+
+    const manualPro = describePlan({
+      plan: "pro",
+      subscription: {
+        plan: "pro",
+        source: "manual",
+        billingInterval: null,
+        status: "active",
+        currentPeriodEnd: "2027-03-01T14:59:59.999Z",
+        cancelAtPeriodEnd: false,
+        hasPortalCustomer: false,
+        updatedAt: "2026-12-10T00:00:00.000Z",
+      },
+    });
+    expect(manualPro).toMatchObject({
+      plan: "pro",
+      source: "manual",
+      badgeLabel: "Pro · 수동",
+      isManual: true,
+      isCanceling: false,
+      isPastDue: false,
+      hasPortalAccess: false,
+    });
+    expect(manualPro.periodEndFormatted).toBeTruthy();
+
+    const manualProWithPriorCustomer = describePlan({
+      plan: "pro",
+      subscription: {
+        plan: "pro",
+        source: "manual",
+        billingInterval: null,
+        status: "active",
+        currentPeriodEnd: null,
+        cancelAtPeriodEnd: false,
+        hasPortalCustomer: true,
+        updatedAt: "2026-12-10T00:00:00.000Z",
+      },
+    });
+    expect(manualProWithPriorCustomer.isManual).toBe(true);
+    expect(manualProWithPriorCustomer.hasPortalAccess).toBe(true);
   });
 
   it("sanitizes internal Polar IDs when converting entitlement to client state", () => {
@@ -113,10 +164,24 @@ describe("billing presentation helpers", () => {
 
     const client = toClientBillingState(entitlement);
     expect(client.plan).toBe("pro");
+    expect(client.subscription?.source).toBe("polar");
     expect(client.subscription?.hasPortalCustomer).toBe(true);
     expect(client.subscription).not.toHaveProperty("polarCustomerId");
     expect(client.subscription).not.toHaveProperty("polarSubscriptionId");
     expect(client.subscription).not.toHaveProperty("polarProductId");
+
+    const manualClient = toClientBillingState({
+      ...entitlement,
+      subscription: {
+        ...entitlement.subscription!,
+        billingInterval: null,
+        polarCustomerId: null,
+        polarSubscriptionId: null,
+        polarProductId: null,
+      },
+    });
+    expect(manualClient.subscription?.source).toBe("manual");
+    expect(manualClient.subscription?.hasPortalCustomer).toBe(false);
   });
 
   it("builds checkout URLs and formats dates safely", () => {

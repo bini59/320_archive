@@ -1,24 +1,10 @@
-import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
-import { parseArchiveSearchParams } from "@/app/(app)/archives/query";
 import { captureFailurePresentation, formErrorForCaptureFailure } from "@/app/archive-form-state";
 import { getArchiveService } from "@/lib/archive/service";
 import { PlanLimitError } from "@/lib/archive/types";
 import { TagValidationError } from "@/lib/archive/tags";
 import { ArchiveUrlError } from "@/lib/archive/url";
 import { requireApiSession } from "../_auth";
-
-export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const query = parseArchiveSearchParams({
-    q: searchParams.get("q") ?? undefined,
-    tag: searchParams.get("tag") ?? undefined,
-    page: searchParams.get("page") ?? undefined,
-  });
-
-  const result = getArchiveService().listPublic(query);
-  return NextResponse.json(result);
-}
 
 export async function POST(request: Request) {
   const auth = await requireApiSession();
@@ -35,7 +21,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "잘못된 요청 본문입니다.", code: "invalid_json" }, { status: 400 });
   }
 
-  const { url, tags = "", folderId, visibility } = body as Record<string, unknown>;
+  const { url, tags = "", folderId } = body as Record<string, unknown>;
   if (typeof folderId !== "string" || !folderId) {
     return NextResponse.json({ error: "아카이브를 보관할 폴더를 선택해 주세요.", code: "folder_required" }, { status: 400 });
   }
@@ -50,11 +36,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "태그는 문자열이어야 합니다.", code: "invalid_tags" }, { status: 400 });
   }
 
-  const resolvedVisibility = visibility === "public" ? "public" : "private";
-
   try {
-    const result = await service.create(url.trim(), tags, auth.identity.userId, folderId, resolvedVisibility);
-    if (resolvedVisibility === "public") revalidateTag("public-archives", "max");
+    const result = await service.create(url.trim(), tags, auth.identity.userId, folderId);
     if (result.archive.failureCode) {
       const formError = formErrorForCaptureFailure(result.archive.failureCode);
       const presentation = captureFailurePresentation(result.archive.failureCode);
